@@ -159,8 +159,8 @@ function App() {
                       <tr key={team} style={{ "--team-color": TEAM_COLORS[team] }}>
                         <td><div className="franchiseCell"><span className="teamStripe"></span><span className="teamBadge">{team}</span><strong>{team}</strong></div></td>
                         <td><div className="inputWithPrefix"><span>₹</span><input aria-label={team + " purse in crore"} type="number" min="0" step="0.01" placeholder="0.00" value={teamSetup[team].purse} onChange={(e) => updateTeamField(team, "purse", e.target.value)} /></div></td>
-                        <td><input aria-label={team + " vacant squad slots"} type="number" min="0" step="1" placeholder="0" value={teamSetup[team].squadSlots} onChange={(e) => updateTeamField(team, "squadSlots", e.target.value)} /></td>
-                        <td><input aria-label={team + " overseas slots"} type="number" min="0" step="1" placeholder="0" value={teamSetup[team].osSlots} onChange={(e) => updateTeamField(team, "osSlots", e.target.value)} /></td>
+                        <td><input aria-label={team + " vacant squad slots"} type="number" min="0" max="25" step="1" placeholder="0" value={teamSetup[team].squadSlots} onChange={(e) => updateTeamField(team, "squadSlots", e.target.value)} /></td>
+                        <td><input aria-label={team + " overseas slots"} type="number" min="0" max="8" step="1" placeholder="0" value={teamSetup[team].osSlots} onChange={(e) => updateTeamField(team, "osSlots", e.target.value)} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -196,8 +196,8 @@ function App() {
                     <div className="teamCardHead"><span className="teamBadge">{team}</span><div><h3>{team}</h3><span className="teamCaption">FRANCHISE</span></div><span className="teamStatus">SETUP</span></div>
                     <div className="teamMetrics">
                       <div><span>PURSE REMAINING</span><strong>{teamSetup[team].purse === "" ? "—" : `₹${teamSetup[team].purse}`}<small>{teamSetup[team].purse === "" ? "" : " Cr"}</small></strong></div>
-                      <div><span>SQUAD SLOTS USED</span><strong>{purchases.filter((purchase) => purchase.team === team).length} / {MAX_SQUAD_SIZE}</strong></div>
-                      <div><span>OVERSEAS SLOTS USED</span><strong>{purchases.filter((purchase) => purchase.team === team && !String(purchase.country || "").toLowerCase().includes("india")).length} / {MAX_OVERSEAS_SLOTS}</strong></div>
+                      <div><span>SQUAD SLOTS USED</span><strong>{MAX_SQUAD_SIZE - Number(teamSetup[team].squadSlots || 0) + purchases.filter((purchase) => purchase.team === team).length} / {MAX_SQUAD_SIZE}</strong></div>
+                      <div><span>OVERSEAS SLOTS USED</span><strong>{MAX_OVERSEAS_SLOTS - Number(teamSetup[team].osSlots || 0) + purchases.filter((purchase) => purchase.team === team && !String(purchase.country || "").toLowerCase().includes("india")).length} / {MAX_OVERSEAS_SLOTS}</strong></div>
                     </div>
                     <div className="teamSquadLine"><span>Squad acquired</span><strong>{purchases.filter((purchase) => purchase.team === team).length} players</strong></div>
                     {purchases.filter((purchase) => purchase.team === team).length > 0 && <div className="teamSquadLine"><span>Latest acquisitions</span><strong>{purchases.filter((purchase) => purchase.team === team).slice(-3).map((purchase) => purchase.playerName).join(", ")}</strong></div>}
