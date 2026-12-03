@@ -162,7 +162,8 @@ function App() {
       window.alert(bidTeam + " cannot bid for this player because its squad or overseas limit is full.");
       return;
     }
-    setBidTeam(profile.franchise);\n    setCurrentBid((previousBid) => getNextBid(previousBid));
+    setBidTeam(profile.franchise);
+    setCurrentBid((previousBid) => getNextBid(previousBid));
   }
 
   function handleSellPlayer() {
@@ -225,7 +226,8 @@ function App() {
             {authMessage && <span className="authMessage">{authMessage}</span>}
           </section>
         )}
-\n        {session && <nav className="mainNav">
+
+        {session && <nav className="mainNav">
           {profile?.role === "host" && <button className={activeTab === "setup" ? "active" : ""} onClick={() => setActiveTab("setup")}><span>01</span> Auction Setup</button>}
           <button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><span>02</span> Live Auction</button>
           <button className={activeTab === "teams" ? "active" : ""} onClick={() => setActiveTab("teams")}><span>03</span> Team Overview</button>
