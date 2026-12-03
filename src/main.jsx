@@ -81,14 +81,31 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!roomReady) return;
+    if (!roomReady || !session || !profile || !["host", "owner"].includes(profile.role)) return;
     const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, bidTimer };
     const stateJson = JSON.stringify(state);
     if (stateJson === lastSyncedJson.current) return;
     lastSyncedJson.current = stateJson;
-    supabase.from("auction_room_state").upsert({ room_id: "main", state, updated_at: new Date().toISOString() })
-      .then(({ error }) => setSyncMessage(error ? "Sync error: " + error.message : "Shared auction room connected"));
-  }, [roomReady, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, bidTimer]);
+    supabase.rpc("sync_auction_room_state", { p_state: state }).then(async ({ data, error }) => {
+      if (error) {
+        lastSyncedJson.current = "";
+        setSyncMessage("Sync rejected: " + error.message);
+        if (profile.role === "owner" && /Another owner placed a bid first/i.test(error.message)) {
+          window.alert("Another owner placed bid. Your bid was not accepted; the auction has been refreshed.");
+          const { data: room } = await supabase.from("auction_room_state").select("state").eq("room_id", "main").maybeSingle();
+          if (room?.state) {
+            const fresh = room.state;
+            if (fresh.teamSetup) setTeamSetup(fresh.teamSetup);
+            if (Number.isInteger(fresh.currentPlayerIndex)) setCurrentPlayerIndex(fresh.currentPlayerIndex);
+            if (Number.isFinite(fresh.currentBid)) setCurrentBid(fresh.currentBid);
+            if (fresh.bidTeam && TEAMS.includes(fresh.bidTeam)) setBidTeam(fresh.bidTeam);
+            if (Array.isArray(fresh.purchases)) setPurchases(fresh.purchases);
+            if (fresh.bidTimer) setBidTimer(fresh.bidTimer);
+          }
+        }
+      } else setSyncMessage("Shared auction room connected");
+    });
+  }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, bidTimer]);
 
   const currentPlayer = players[currentPlayerIndex];
 
