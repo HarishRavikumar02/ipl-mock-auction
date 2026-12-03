@@ -26,6 +26,8 @@ function App() {
   const [activeTab, setActiveTab] = useState("setup");
   const [teamSetup, setTeamSetup] = useState(emptyTeamSetup);
   const [purchases, setPurchases] = useState([]);
+  const [bidTimer, setBidTimer] = useState({ durationSeconds: 30, remainingSeconds: 30, deadlineMs: null, running: false });
+  const [timerNow, setTimerNow] = useState(Date.now());
   const [roomReady, setRoomReady] = useState(false);
   const [syncMessage, setSyncMessage] = useState("Connecting to shared auction room…");
   const lastSyncedJson = useRef("");
@@ -52,6 +54,7 @@ function App() {
       if (Number.isFinite(state.currentBid)) setCurrentBid(state.currentBid);
       if (state.bidTeam && TEAMS.includes(state.bidTeam)) setBidTeam(state.bidTeam);
       if (Array.isArray(state.purchases)) setPurchases(state.purchases);
+      if (state.bidTimer) setBidTimer(state.bidTimer);
     };
     async function loadRoom() {
       const { data, error } = await supabase.from("auction_room_state").select("state").eq("room_id", "main").maybeSingle();
@@ -72,15 +75,49 @@ function App() {
 
   useEffect(() => {
     if (!roomReady) return;
-    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases };
+    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, bidTimer };
     const stateJson = JSON.stringify(state);
     if (stateJson === lastSyncedJson.current) return;
     lastSyncedJson.current = stateJson;
     supabase.from("auction_room_state").upsert({ room_id: "main", state, updated_at: new Date().toISOString() })
       .then(({ error }) => setSyncMessage(error ? "Sync error: " + error.message : "Shared auction room connected"));
-  }, [roomReady, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases]);
+  }, [roomReady, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, bidTimer]);
 
   const currentPlayer = players[currentPlayerIndex];
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setTimerNow(Date.now()), 250);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const timerRemaining = bidTimer.running && bidTimer.deadlineMs
+    ? Math.max(0, Math.ceil((bidTimer.deadlineMs - timerNow) / 1000))
+    : Math.max(0, Number(bidTimer.remainingSeconds || 0));
+
+  useEffect(() => {
+    if (bidTimer.running && bidTimer.deadlineMs && timerNow >= bidTimer.deadlineMs) {
+      setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false }));
+    }
+  }, [timerNow, bidTimer.running, bidTimer.deadlineMs]);
+
+  function updateTimerDuration(value) {
+    const seconds = Math.max(1, Math.min(600, Number(value) || 1));
+    setBidTimer((previous) => ({ ...previous, durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: null, running: false }));
+  }
+
+  function startBidTimer() {
+    const remaining = Math.max(1, Number(bidTimer.remainingSeconds || bidTimer.durationSeconds || 30));
+    setBidTimer((previous) => ({ ...previous, remainingSeconds: remaining, deadlineMs: Date.now() + remaining * 1000, running: true }));
+  }
+
+  function pauseBidTimer() {
+    const remaining = bidTimer.deadlineMs ? Math.max(0, Math.ceil((bidTimer.deadlineMs - Date.now()) / 1000)) : bidTimer.remainingSeconds;
+    setBidTimer((previous) => ({ ...previous, remainingSeconds: remaining, deadlineMs: null, running: false }));
+  }
+
+  function resetBidTimer() {
+    setBidTimer((previous) => ({ ...previous, remainingSeconds: previous.durationSeconds, deadlineMs: null, running: false }));
+  }
 
   function updateTeamField(team, field, value) {
     setTeamSetup((previous) => ({ ...previous, [team]: { ...previous[team], [field]: value } }));
@@ -132,6 +169,7 @@ function App() {
       setCurrentPlayerIndex(nextIndex);
       setCurrentBid(getOpeningBid(players[nextIndex].reserve_price_lakh));
       setBidTeam("CSK");
+      setBidTimer((previous) => ({ ...previous, remainingSeconds: previous.durationSeconds, deadlineMs: null, running: false }));
     }
   }
 
@@ -194,6 +232,15 @@ function App() {
               <div className="playerCard" style={{ "--team-color": TEAM_COLORS[bidTeam] }}>
                 <div className="playerPhoto">{(currentPlayer.player_name || "PL").split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase()}</div>
                 <div className="playerInfo"><span className="playerTag">{currentPlayer.specialization || "PLAYER"} · {currentPlayer.country || "COUNTRY"}</span><h2>{currentPlayer.player_name}</h2><p>{currentPlayer.country} <span className="bulletSep">•</span> {currentPlayer.specialization} <span className="bulletSep">•</span> Age {currentPlayer.age || "—"}</p><div className="basePrice">BASE PRICE <strong>{formatBid(currentPlayer.reserve_price_lakh)}</strong></div></div>
+              </div>
+              <div className="bidTimerPanel">
+                <div className="bidTimerHeader"><span className="bidLabel">BIDDING TIMER</span><strong className={timerRemaining <= 10 ? "timerUrgent" : ""}>{String(Math.floor(timerRemaining / 60)).padStart(2, "0")}:{String(timerRemaining % 60).padStart(2, "0")}</strong><span className="timerState">{bidTimer.running ? (timerRemaining === 0 ? "TIME UP" : "RUNNING") : "PAUSED"}</span></div>
+                <div className="bidTimerControls">
+                  <label>Duration (seconds) <input aria-label="Bidding timer duration in seconds" type="number" min="1" max="600" value={bidTimer.durationSeconds} onChange={(event) => updateTimerDuration(event.target.value)} /></label>
+                  {!bidTimer.running ? <button className="primary" onClick={startBidTimer} disabled={timerRemaining === 0 && !bidTimer.durationSeconds}>Start Timer</button> : <button className="secondary" onClick={pauseBidTimer}>Pause</button>}
+                  <button className="secondary" onClick={resetBidTimer}>Reset</button>
+                </div>
+                <div className="auctionFootnote">Timer controls are shared live with everyone in the auction room. Change duration during bidding, pause, or reset.</div>
               </div>
               <div className="bidBox"><div className="bidLabel">CURRENT BID</div><div className="amount">{formatBid(currentBid)}</div><div className="bidBy">Leading franchise</div><div className="bidTeamSelect" style={{ "--team-color": TEAM_COLORS[bidTeam] }}><span className="teamBadge">{bidTeam}</span><select value={bidTeam} onChange={(event) => setBidTeam(event.target.value)}>{TEAMS.map((team) => <option key={team} value={team} disabled={!canTeamBid(team)}>{team}{!canTeamBid(team) ? " — Ineligible" : ""}</option>)}</select></div></div>
               <div className="auctionButtons"><button className="primary bidButton" onClick={handleNextBid} disabled={!canTeamBid(bidTeam)}>＋ Place Next Bid</button><button className="primary" onClick={handleSellPlayer} disabled={!canTeamBid(bidTeam)}>Sold to {bidTeam} · {formatBid(currentBid)}</button><button className="secondary" onClick={handleNextPlayer}>Skip / Next Player <span>→</span></button></div>
