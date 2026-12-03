@@ -86,7 +86,21 @@ function App() {
     setTeamSetup((previous) => ({ ...previous, [team]: { ...previous[team], [field]: value } }));
   }
 
+  function canTeamBid(team) {
+    const setup = teamSetup[team];
+    if (!setup || setup.purse === "" || setup.squadSlots === "" || setup.osSlots === "") return false;
+    const teamPurchases = purchases.filter((purchase) => purchase.team === team);
+    const squadUsed = MAX_SQUAD_SIZE - Number(setup.squadSlots || 0) + teamPurchases.length;
+    const isOverseas = !String(currentPlayer.country || "").toLowerCase().includes("india");
+    const overseasUsed = MAX_OVERSEAS_SLOTS - Number(setup.osSlots || 0) + teamPurchases.filter((purchase) => !String(purchase.country || "").toLowerCase().includes("india")).length;
+    return squadUsed < MAX_SQUAD_SIZE && (!isOverseas || overseasUsed < MAX_OVERSEAS_SLOTS);
+  }
+
   function handleNextBid() {
+    if (!canTeamBid(bidTeam)) {
+      window.alert(bidTeam + " cannot bid for this player because its squad or overseas limit is full.");
+      return;
+    }
     setCurrentBid((previousBid) => getNextBid(previousBid));
   }
 
@@ -181,9 +195,9 @@ function App() {
                 <div className="playerPhoto">{(currentPlayer.player_name || "PL").split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase()}</div>
                 <div className="playerInfo"><span className="playerTag">{currentPlayer.specialization || "PLAYER"} · {currentPlayer.country || "COUNTRY"}</span><h2>{currentPlayer.player_name}</h2><p>{currentPlayer.country} <span className="bulletSep">•</span> {currentPlayer.specialization} <span className="bulletSep">•</span> Age {currentPlayer.age || "—"}</p><div className="basePrice">BASE PRICE <strong>{formatBid(currentPlayer.reserve_price_lakh)}</strong></div></div>
               </div>
-              <div className="bidBox"><div className="bidLabel">CURRENT BID</div><div className="amount">{formatBid(currentBid)}</div><div className="bidBy">Leading franchise</div><div className="bidTeamSelect" style={{ "--team-color": TEAM_COLORS[bidTeam] }}><span className="teamBadge">{bidTeam}</span><select value={bidTeam} onChange={(event) => setBidTeam(event.target.value)}>{TEAMS.map((team) => <option key={team} value={team}>{team}</option>)}</select></div></div>
-              <div className="auctionButtons"><button className="primary bidButton" onClick={handleNextBid}>＋ Place Next Bid</button><button className="primary" onClick={handleSellPlayer}>Sold to {bidTeam} · {formatBid(currentBid)}</button><button className="secondary" onClick={handleNextPlayer}>Skip / Next Player <span>→</span></button></div>
-              <div className="auctionFootnote">{syncMessage}. Sold players update franchise purse and squad slots for everyone in this room.</div>
+              <div className="bidBox"><div className="bidLabel">CURRENT BID</div><div className="amount">{formatBid(currentBid)}</div><div className="bidBy">Leading franchise</div><div className="bidTeamSelect" style={{ "--team-color": TEAM_COLORS[bidTeam] }}><span className="teamBadge">{bidTeam}</span><select value={bidTeam} onChange={(event) => setBidTeam(event.target.value)}>{TEAMS.map((team) => <option key={team} value={team} disabled={!canTeamBid(team)}>{team}{!canTeamBid(team) ? " — Ineligible" : ""}</option>)}</select></div></div>
+              <div className="auctionButtons"><button className="primary bidButton" onClick={handleNextBid} disabled={!canTeamBid(bidTeam)}>＋ Place Next Bid</button><button className="primary" onClick={handleSellPlayer} disabled={!canTeamBid(bidTeam)}>Sold to {bidTeam} · {formatBid(currentBid)}</button><button className="secondary" onClick={handleNextPlayer}>Skip / Next Player <span>→</span></button></div>
+              <div className="auctionFootnote">{!canTeamBid(bidTeam) ? bidTeam + " is ineligible to bid for this player: squad capacity is full, overseas limit is full for an overseas player, or setup is incomplete. Select another eligible franchise." : syncMessage + ". Sold players update franchise purse and squad slots for everyone in this room."}</div>
             </section>
           </main>
         )}
