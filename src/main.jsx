@@ -365,29 +365,39 @@ function App() {
             <section className="panel">
               <div className="sectionHead"><div><p className="eyebrow">FRANCHISE DASHBOARD</p><h1>Team Overview</h1><p className="muted">Purse and roster usage for all ten franchises. Maximum squad size: 25, including up to 8 overseas players.</p></div><div className="pill">10 FRANCHISES</div></div>
               <div className="teamGrid">
-                {TEAMS.map((team) => (
-                  <article key={team} className="teamCard" style={{ "--team-color": TEAM_COLORS[team] }}>
-                    <div className="teamCardHead"><span className="teamBadge">{team}</span><div><h3>{team}</h3><span className="teamCaption">FRANCHISE</span></div><span className="teamStatus">SETUP</span></div>
-                    <div className="teamMetrics">
-                      <div><span>PURSE REMAINING</span><strong>{teamSetup[team].purse === "" ? "—" : `₹${teamSetup[team].purse}`}<small>{teamSetup[team].purse === "" ? "" : " Cr"}</small></strong></div>
-                      <div><span>SQUAD SLOTS USED</span><strong>{MAX_SQUAD_SIZE - Number(teamSetup[team].squadSlots || 0) + purchases.filter((purchase) => purchase.team === team).length} / {MAX_SQUAD_SIZE}</strong></div>
-                      <div><span>OVERSEAS SLOTS USED</span><strong>{MAX_OVERSEAS_SLOTS - Number(teamSetup[team].osSlots || 0) + purchases.filter((purchase) => purchase.team === team && !String(purchase.country || "").toLowerCase().includes("india")).length} / {MAX_OVERSEAS_SLOTS}</strong></div>
-                    </div>
-                    <details className="teamPurchasesDropdown">
-                      <summary>Players bought in auction ({purchases.filter((purchase) => purchase.team === team).length})</summary>
-                      <div className="teamPurchasesList">
-                        {purchases.filter((purchase) => purchase.team === team).length === 0
-                          ? <p>No players bought yet.</p>
-                          : purchases.filter((purchase) => purchase.team === team).map((purchase, index) => (
-                            <div className="teamPurchaseRow" key={purchase.playerId || index}>
-                              <span>{purchase.playerName}<small>{String(purchase.country || "").toLowerCase().includes("india") ? "Indian" : "Overseas"}</small></span>
-                              <strong>{formatBid(purchase.amountLakh)}</strong>
-                            </div>
-                          ))}
+                {TEAMS.map((team) => {
+                  const teamPurchases = purchases.filter((purchase) => purchase.team === team);
+                  const squadUsed = MAX_SQUAD_SIZE - Number(teamSetup[team].squadSlots || 0) + teamPurchases.length;
+                  const overseasUsed = MAX_OVERSEAS_SLOTS - Number(teamSetup[team].osSlots || 0) + teamPurchases.filter((purchase) => !String(purchase.country || "").toLowerCase().includes("india")).length;
+                  const isConfigured = teamSetup[team].purse !== "" && teamSetup[team].squadSlots !== "" && teamSetup[team].osSlots !== "";
+                  return (
+                    <article key={team} className="teamCard" style={{ "--team-color": TEAM_COLORS[team] }}>
+                      <div className="teamCardHead">
+                        <span className="teamBadge">{team}</span>
+                        <div className="teamIdentity"><h3>{team}</h3><span className="teamCaption">FRANCHISE</span></div>
+                        <span className={isConfigured ? "teamStatus teamStatusReady" : "teamStatus"}>{isConfigured ? "READY" : "SETUP"}</span>
                       </div>
-                    </details>
-                  </article>
-                ))}
+                      <div className="teamMetrics">
+                        <div className="teamMetric purseMetric"><span><icon></icon>PURSE REMAINING</span><strong>{teamSetup[team].purse === "" ? "—" : `₹${Number(teamSetup[team].purse).toFixed(2)}`}<small>{teamSetup[team].purse === "" ? "" : "Cr"}</small></strong></div>
+                        <div className="teamMetric"><span>SQUAD USED</span><strong>{squadUsed}<small>/ 25</small></strong></div>
+                        <div className="teamMetric"><span>OVERSEAS USED</span><strong>{overseasUsed}<small>/ 8</small></strong></div>
+                      </div>
+                      <details className="teamPurchasesDropdown">
+                        <summary><span>Players bought</span><span className="purchaseCount">{teamPurchases.length}</span><span className="summaryChevron">⌄</span></summary>
+                        <div className="teamPurchasesList">
+                          {teamPurchases.length === 0
+                            ? <div className="emptyPurchases"><span className="emptyPurchaseIcon">＋</span><p>No auction purchases yet</p><small>Players sold to {team} will appear here</small></div>
+                            : teamPurchases.map((purchase, index) => (
+                              <div className="teamPurchaseRow" key={purchase.playerId || index}>
+                                <div className="purchasePlayerInfo"><strong>{purchase.playerName}</strong><span className={String(purchase.country || "").toLowerCase().includes("india") ? "playerNationality indian" : "playerNationality overseas"}>{String(purchase.country || "").toLowerCase().includes("india") ? "INDIAN" : "OVERSEAS"}</span></div>
+                                <div className="purchasePrice"><small>WINNING BID</small><strong>{formatBid(purchase.amountLakh)}</strong></div>
+                              </div>
+                            ))}
+                        </div>
+                      </details>
+                    </article>
+                  );
+                })}
               </div>
             </section>
           </main>
