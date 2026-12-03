@@ -1,4 +1,4 @@
-import React, { useEffect, useState, StrictMode } from "react";
+import React, { useEffect, useState, useRef, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase } from "./supabase";
 import { getNextBid, formatBid, getOpeningBid } from "./bidding";
@@ -26,6 +26,7 @@ function App() {
   const [purchases, setPurchases] = useState([]);
   const [roomReady, setRoomReady] = useState(false);
   const [syncMessage, setSyncMessage] = useState("Connecting to shared auction room…");
+  const lastSyncedJson = useRef("");
 
   useEffect(() => {
     async function loadPlayers() {
@@ -70,6 +71,9 @@ function App() {
   useEffect(() => {
     if (!roomReady) return;
     const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases };
+    const stateJson = JSON.stringify(state);
+    if (stateJson === lastSyncedJson.current) return;
+    lastSyncedJson.current = stateJson;
     supabase.from("auction_room_state").upsert({ room_id: "main", state, updated_at: new Date().toISOString() })
       .then(({ error }) => setSyncMessage(error ? "Sync error: " + error.message : "Shared auction room connected"));
   }, [roomReady, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases]);
