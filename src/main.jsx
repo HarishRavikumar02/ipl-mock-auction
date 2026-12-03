@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+
+import { useEffect, useState, StrictMode } from "react";
+import { createRoot } from "react-dom/client";
 import { supabase } from "./supabase";
 import {
   getNextBid,
@@ -7,7 +9,7 @@ import {
 } from "./bidding";
 import "./style.css";
 
-export default function App() {
+function App() {
   const [players, setPlayers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -87,47 +89,24 @@ export default function App() {
       {activeTab === "live" && (
         <main>
           <section className="player-card">
-            <p>
-              Player {currentPlayerIndex + 1} of {players.length}
-            </p>
-
+            <p>Player {currentPlayerIndex + 1} of {players.length}</p>
             <h2>{currentPlayer.player_name}</h2>
+            <p>{currentPlayer.country} | {currentPlayer.specialization}</p>
+            <p>Set: {currentPlayer.set_code} | Age: {currentPlayer.age}</p>
 
-            <p>
-              {currentPlayer.country} | {currentPlayer.specialization}
-            </p>
-
-            <p>
-              Set: {currentPlayer.set_code} | Age: {currentPlayer.age}
-            </p>
-
-            <h3>
-              Base Price: {formatBid(currentPlayer.reserve_price_lakh)}
-            </h3>
-
+            <h3>Base Price: {formatBid(currentPlayer.reserve_price_lakh)}</h3>
             <h1>Current Bid: {formatBid(currentBid)}</h1>
 
             <label>Leading Franchise</label>
-
             <select
               value={bidTeam}
               onChange={(event) => setBidTeam(event.target.value)}
             >
               {[
-                "CSK",
-                "MI",
-                "RCB",
-                "KKR",
-                "DC",
-                "SRH",
-                "RR",
-                "PBKS",
-                "GT",
-                "LSG",
+                "CSK", "MI", "RCB", "KKR", "DC",
+                "SRH", "RR", "PBKS", "GT", "LSG",
               ].map((team) => (
-                <option key={team} value={team}>
-                  {team}
-                </option>
+                <option key={team} value={team}>{team}</option>
               ))}
             </select>
 
@@ -150,21 +129,17 @@ export default function App() {
         <section>
           <h2>Franchises</h2>
           {[
-            "CSK",
-            "MI",
-            "RCB",
-            "KKR",
-            "DC",
-            "SRH",
-            "RR",
-            "PBKS",
-            "GT",
-            "LSG",
-          ].map((team) => (
-            <p key={team}>{team}</p>
-          ))}
+            "CSK", "MI", "RCB", "KKR", "DC",
+            "SRH", "RR", "PBKS", "GT", "LSG",
+          ].map((team) => <p key={team}>{team}</p>)}
         </section>
       )}
     </div>
   );
 }
+
+createRoot(document.getElementById("root")).render(
+  <StrictMode>
+    <App />
+  </StrictMode>
+);
