@@ -23,6 +23,9 @@ function App() {
   const [bidTeam, setBidTeam] = useState("CSK");
   const [activeTab, setActiveTab] = useState("setup");
   const [teamSetup, setTeamSetup] = useState(emptyTeamSetup);
+  const [purchases, setPurchases] = useState([]);
+  const [roomReady, setRoomReady] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("Connecting to shared auction room…");
 
   useEffect(() => {
     async function loadPlayers() {
@@ -37,6 +40,40 @@ function App() {
     loadPlayers();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const applyRoom = (state) => {
+      if (!active || !state || !Object.keys(state).length) return;
+      if (state.teamSetup) setTeamSetup(state.teamSetup);
+      if (Number.isInteger(state.currentPlayerIndex)) setCurrentPlayerIndex(state.currentPlayerIndex);
+      if (Number.isFinite(state.currentBid)) setCurrentBid(state.currentBid);
+      if (state.bidTeam && TEAMS.includes(state.bidTeam)) setBidTeam(state.bidTeam);
+      if (Array.isArray(state.purchases)) setPurchases(state.purchases);
+    };
+    async function loadRoom() {
+      const { data, error } = await supabase.from("auction_room_state").select("state").eq("room_id", "main").maybeSingle();
+      if (!active) return;
+      if (error) setSyncMessage("Shared room unavailable: " + error.message);
+      else { applyRoom(data?.state); setSyncMessage("Shared auction room connected"); }
+      setRoomReady(true);
+    }
+    loadRoom();
+    const channel = supabase.channel("auction-room-main")
+      .on("postgres_changes", { event: "*", schema: "public", table: "auction_room_state", filter: "room_id=eq.main" }, (payload) => {
+        applyRoom(payload.new?.state);
+        setSyncMessage("Live updates connected");
+      })
+      .subscribe((status) => { if (status === "SUBSCRIBED") setSyncMessage("Live updates connected"); });
+    return () => { active = false; supabase.removeChannel(channel); };
+  }, []);
+
+  useEffect(() => {
+    if (!roomReady) return;
+    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases };
+    supabase.from("auction_room_state").upsert({ room_id: "main", state, updated_at: new Date().toISOString() })
+      .then(({ error }) => setSyncMessage(error ? "Sync error: " + error.message : "Shared auction room connected"));
+  }, [roomReady, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases]);
+
   const currentPlayer = players[currentPlayerIndex];
 
   function updateTeamField(team, field, value) {
@@ -45,6 +82,25 @@ function App() {
 
   function handleNextBid() {
     setCurrentBid((previousBid) => getNextBid(previousBid));
+  }
+
+  function handleSellPlayer() {
+    const setup = teamSetup[bidTeam];
+    const purse = Number(setup.purse);
+    const slots = Number(setup.squadSlots);
+    const costCr = currentBid / 100;
+    const isOverseas = !String(currentPlayer.country || "").toLowerCase().includes("india");
+    const osSlots = Number(setup.osSlots);
+    if (setup.purse === "" || setup.squadSlots === "" || setup.osSlots === "") {
+      window.alert("Please configure purse, squad slots, and overseas slots for this franchise in Auction Setup.");
+      return;
+    }
+    if (purse < costCr) { window.alert(bidTeam + " does not have enough purse remaining."); return; }
+    if (slots < 1) { window.alert(bidTeam + " has no vacant squad slots."); return; }
+    if (isOverseas && osSlots < 1) { window.alert(bidTeam + " has no overseas slots remaining."); return; }
+    setPurchases((previous) => [...previous, { team: bidTeam, playerId: currentPlayer.id, playerName: currentPlayer.player_name, amountLakh: currentBid, country: currentPlayer.country }]);
+    setTeamSetup((previous) => ({ ...previous, [bidTeam]: { ...previous[bidTeam], purse: (purse - costCr).toFixed(2), squadSlots: String(slots - 1), osSlots: isOverseas ? String(osSlots - 1) : String(osSlots) } }));
+    handleNextPlayer();
   }
 
   function handleNextPlayer() {
@@ -103,7 +159,7 @@ function App() {
                   </tbody>
                 </table>
               </div>
-              <div className="tableFooter"><span><span className="footerDot"></span> Values are currently saved in this browser session</span><span>Changes reflected in Team Overview</span></div>
+              <div className="tableFooter"><span><span className="footerDot"></span> {syncMessage}</span><span>Setup changes sync to the shared auction room</span></div>
             </section>
           </main>
         )}
@@ -117,8 +173,8 @@ function App() {
                 <div className="playerInfo"><span className="playerTag">{currentPlayer.specialization || "PLAYER"} · {currentPlayer.country || "COUNTRY"}</span><h2>{currentPlayer.player_name}</h2><p>{currentPlayer.country} <span className="bulletSep">•</span> {currentPlayer.specialization} <span className="bulletSep">•</span> Age {currentPlayer.age || "—"}</p><div className="basePrice">BASE PRICE <strong>{formatBid(currentPlayer.reserve_price_lakh)}</strong></div></div>
               </div>
               <div className="bidBox"><div className="bidLabel">CURRENT BID</div><div className="amount">{formatBid(currentBid)}</div><div className="bidBy">Leading franchise</div><div className="bidTeamSelect" style={{ "--team-color": TEAM_COLORS[bidTeam] }}><span className="teamBadge">{bidTeam}</span><select value={bidTeam} onChange={(event) => setBidTeam(event.target.value)}>{TEAMS.map((team) => <option key={team} value={team}>{team}</option>)}</select></div></div>
-              <div className="auctionButtons"><button className="primary bidButton" onClick={handleNextBid}>＋ Place Next Bid</button><button className="secondary" onClick={handleNextPlayer}>Next Player <span>→</span></button></div>
-              <div className="auctionFootnote">Bid controls are currently local-only. Shared bidding and squad updates will be connected in the next stage.</div>
+              <div className="auctionButtons"><button className="primary bidButton" onClick={handleNextBid}>＋ Place Next Bid</button><button className="primary" onClick={handleSellPlayer}>Sold to {bidTeam} · {formatBid(currentBid)}</button><button className="secondary" onClick={handleNextPlayer}>Skip / Next Player <span>→</span></button></div>
+              <div className="auctionFootnote">{syncMessage}. Sold players update franchise purse and squad slots for everyone in this room.</div>
             </section>
           </main>
         )}
@@ -136,7 +192,8 @@ function App() {
                       <div><span>SQUAD SLOTS</span><strong>{teamSetup[team].squadSlots || "—"}</strong></div>
                       <div><span>OS SLOTS</span><strong>{teamSetup[team].osSlots || "—"}</strong></div>
                     </div>
-                    <div className="teamSquadLine"><span>Squad acquired</span><strong>0 players</strong></div>
+                    <div className="teamSquadLine"><span>Squad acquired</span><strong>{purchases.filter((purchase) => purchase.team === team).length} players</strong></div>
+                    {purchases.filter((purchase) => purchase.team === team).length > 0 && <div className="teamSquadLine"><span>Latest acquisitions</span><strong>{purchases.filter((purchase) => purchase.team === team).slice(-3).map((purchase) => purchase.playerName).join(", ")}</strong></div>}
                   </article>
                 ))}
               </div>
