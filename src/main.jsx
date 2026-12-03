@@ -155,7 +155,11 @@ function App() {
   // Host sets the duration only. A live countdown is not paused or manually started.
   function updateTimerDuration(value) {
     const seconds = Math.max(1, Math.min(600, Number(value) || 1));
-    setBidTimer((previous) => ({ ...previous, durationSeconds: seconds }));
+    setBidTimer((previous) => ({
+      ...previous,
+      durationSeconds: seconds,
+      ...(previous.running ? { remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000 } : {})
+    }));
   }
 
   function restartBidTimer() {
