@@ -24,6 +24,7 @@ function App() {
   const [profile, setProfile] = useState(null);
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
+  const [guestName, setGuestName] = useState("");
   const [authMessage, setAuthMessage] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [claimTeam, setClaimTeam] = useState("CSK");
@@ -223,6 +224,20 @@ function App() {
     else setAuthMessage(mode === "signin" ? "Signed in successfully." : "Account created successfully.");
   }
 
+  async function handleGuestSignIn() {
+    const name = guestName.trim();
+    if (!name) { setAuthMessage("Choose a display name to continue as guest."); return; }
+    setAuthBusy(true);
+    setAuthMessage("");
+    const { data, error } = await supabase.auth.signInAnonymously({ options: { data: { display_name: name } } });
+    if (!error && data?.user) {
+      const { error: metadataError } = await supabase.auth.updateUser({ data: { display_name: name } });
+      if (metadataError) setAuthMessage("Guest signed in, but name could not be saved: " + metadataError.message);
+      else setAuthMessage("Welcome, " + name + "! You joined as a guest.");
+    } else setAuthMessage(error?.message || "Guest sign in failed. Check that anonymous sign-ins are enabled in Supabase.");
+    setAuthBusy(false);
+  }
+
   async function handleSignOut() {
     setAuthBusy(true);
     const { error } = await supabase.auth.signOut();
@@ -332,15 +347,16 @@ function App() {
         {!session ? (
           <section className="panel authPanel">
             <p className="eyebrow">SECURE AUCTION ACCESS</p><h1>Sign in to the Auction Room</h1>
-            <p className="muted">Use your email and password. New franchise owners can create an account here.</p>
+            <p className="muted">Use your email and password. New franchise owners can create an account here, or join as a guest with a display name.</p>
             <div className="authFields"><label>Email<input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" /></label><label>Password<input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Password" autoComplete="current-password" /></label></div>
             <div className="auctionButtons"><button className="primary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signin")}>Sign In</button><button className="secondary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signup")}>Create Account</button></div>
             <div className="forgotPasswordRow"><button className="secondary forgotPasswordButton" disabled={authBusy || !authEmail.trim()} onClick={handlePasswordReset}>Forgot Password?</button></div>
+            <div className="guestSignIn"><label>Guest display name<input type="text" maxLength="32" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Enter the name you want others to see" /></label><button className="secondary" disabled={authBusy || !guestName.trim()} onClick={handleGuestSignIn}>Join as Guest</button></div>
             {authMessage && <p className="authMessage">{authMessage}</p>}
           </section>
         ) : (
-          <section className="authBar"><span>Signed in as <strong>{session.user.email}</strong> · Role: <strong>{profile?.role || "player"}</strong>{profile?.franchise ? " · Franchise: " + profile.franchise : ""}</span><button className="secondary" onClick={handleSignOut}>Sign Out</button>
-            {profile && profile.role !== "host" && !profile.franchise && <div className="claimFranchise"><label>Choose your franchise<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => <option key={team}>{team}</option>)}</select></label><button className="primary" disabled={authBusy} onClick={handleClaimTeam}>Claim Franchise</button></div>}
+          <section className="authBar"><span>Signed in as <strong>{session.user.user_metadata?.display_name || session.user.email || "Guest"}</strong> · Role: <strong>{profile?.role || "player"}</strong>{profile?.franchise ? " · Franchise: " + profile.franchise : ""}</span><button className="secondary" onClick={handleSignOut}>Sign Out</button>
+            {profile && profile.role !== "host" && !profile.franchise && !session.user.is_anonymous && <div className="claimFranchise"><label>Choose your franchise<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => <option key={team}>{team}</option>)}</select></label><button className="primary" disabled={authBusy} onClick={handleClaimTeam}>Claim Franchise</button></div>}
             {authMessage && <span className="authMessage">{authMessage}</span>}
           </section>
         )}
