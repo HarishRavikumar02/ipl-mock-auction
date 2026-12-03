@@ -8,7 +8,7 @@ const TEAMS = ["CSK", "MI", "RCB", "KKR", "DC", "SRH", "RR", "PBKS", "GT", "LSG"
 const TEAM_COLORS = {
   CSK: "#f5c400", MI: "#2784ff", RCB: "#ef4444", KKR: "#a855f7",
   DC: "#3b82f6", SRH: "#f97316", RR: "#ec4899", PBKS: "#e11d48",
-  GT: "#14b8a6", LSG: "#8b5cf6"
+  GT: "#14b8a6", LSG: "#800020"
 };
 const emptyTeamSetup = Object.fromEntries(
   TEAMS.map((team) => [team, { purse: "", squadSlots: "", osSlots: "" }])
