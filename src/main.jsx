@@ -233,7 +233,8 @@ function App() {
             <p className="eyebrow">SECURE AUCTION ACCESS</p><h1>Sign in to the Auction Room</h1>
             <p className="muted">Use your email and password. New franchise owners can create an account here.</p>
             <div className="authFields"><label>Email<input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" /></label><label>Password<input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Password" autoComplete="current-password" /></label></div>
-            <div className="auctionButtons"><button className="primary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signin")}>Sign In</button><button className="secondary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signup")}>Create Account</button></div>\n            <button className="secondary" disabled={authBusy || !authEmail.trim()} onClick={handlePasswordReset}>Forgot Password?</button>
+            <div className="auctionButtons"><button className="primary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signin")}>Sign In</button><button className="secondary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signup")}>Create Account</button></div>
+            <div className="forgotPasswordRow"><button className="secondary forgotPasswordButton" disabled={authBusy || !authEmail.trim()} onClick={handlePasswordReset}>Forgot Password?</button></div>
             {authMessage && <p className="authMessage">{authMessage}</p>}
           </section>
         ) : (
