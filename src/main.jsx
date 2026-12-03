@@ -4,7 +4,7 @@ import { supabase } from "./supabase";
 import { getNextBid, formatBid, getOpeningBid } from "./bidding";
 import "./style.css";
 
-const TEAMS = ["CSK", "MI", "RCB", "KKR", "DC", "SRH", "RR", "PBKS", "GT", "LSG"];
+const TEAMS = ["CSK", "MI", "RCB", "KKR", "DC", "SRH", "RR", "PBKS", "GT", "LSG"];\nconst MAX_SQUAD_SIZE = 25;\nconst MAX_OVERSEAS_SLOTS = 8;
 const TEAM_COLORS = {
   CSK: "#f5c400", MI: "#2784ff", RCB: "#ef4444", KKR: "#a855f7",
   DC: "#3b82f6", SRH: "#f97316", RR: "#ec4899", PBKS: "#e11d48",
@@ -103,7 +103,7 @@ function App() {
     if (slots < 1) { window.alert(bidTeam + " has no vacant squad slots."); return; }
     if (isOverseas && osSlots < 1) { window.alert(bidTeam + " has no overseas slots remaining."); return; }
     setPurchases((previous) => [...previous, { team: bidTeam, playerId: currentPlayer.id, playerName: currentPlayer.player_name, amountLakh: currentBid, country: currentPlayer.country }]);
-    setTeamSetup((previous) => ({ ...previous, [bidTeam]: { ...previous[bidTeam], purse: (purse - costCr).toFixed(2), squadSlots: String(slots - 1), osSlots: isOverseas ? String(osSlots - 1) : String(osSlots) } }));
+    setTeamSetup((previous) => ({ ...previous, [bidTeam]: { ...previous[bidTeam], purse: (purse - costCr).toFixed(2) } }));
     handleNextPlayer();
   }
 
@@ -186,7 +186,7 @@ function App() {
         {activeTab === "teams" && (
           <main>
             <section className="panel">
-              <div className="sectionHead"><div><p className="eyebrow">FRANCHISE DASHBOARD</p><h1>Team Overview</h1><p className="muted">Purse and roster capacity for all ten franchises.</p></div><div className="pill">10 FRANCHISES</div></div>
+              <div className="sectionHead"><div><p className="eyebrow">FRANCHISE DASHBOARD</p><h1>Team Overview</h1><p className="muted">Purse and roster usage for all ten franchises. Maximum squad size: 25, including up to 8 overseas players.</p></div><div className="pill">10 FRANCHISES</div></div>
               <div className="teamGrid">
                 {TEAMS.map((team) => (
                   <article key={team} className="teamCard" style={{ "--team-color": TEAM_COLORS[team] }}>
