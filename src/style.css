@@ -100,3 +100,14 @@ footer b{color:#f5c400;margin:0 5px}
 .loadingCard,.errorCard{padding:40px;background:#111a2c;border:1px solid #263650;border-radius:18px;color:#eaf1ff}
 @media(max-width:760px){.shell{padding:20px 14px}.headerMeta{position:static;margin-top:14px}.sectionHead{align-items:flex-start;flex-direction:column}.setupStats{grid-template-columns:1fr 1fr}.setupStat:last-child{grid-column:1/-1}.playerCard{align-items:flex-start;flex-direction:column}.playerPhoto{height:86px;width:86px;border-radius:14px}.teamGrid{grid-template-columns:repeat(auto-fit,minmax(205px,1fr))}}
 @media(max-width:480px){.mainNav{gap:7px}.mainNav button{flex:1;padding:11px 9px;gap:7px;font-size:11px}.setupStats{gap:8px}.setupStat{padding:12px}.teamGrid{grid-template-columns:1fr}.amount{letter-spacing:-1px}.auctionButtons{flex-direction:column}.auctionButtons button{width:100%}.teamMetrics{grid-template-columns:1.2fr .8fr .7fr}.teamMetrics strong{font-size:16px}}
+
+.bidTimerPanel{margin:18px 0 20px;padding:18px 20px;border:1px solid #2c3e59;background:linear-gradient(135deg,#142239,#0b1422);border-radius:16px}
+.bidTimerHeader{display:flex;align-items:center;justify-content:center;gap:15px;flex-wrap:wrap}
+.bidTimerHeader strong{font-size:clamp(30px,5vw,42px);font-weight:900;letter-spacing:1px;color:#f5c400;font-variant-numeric:tabular-nums}
+.bidTimerHeader strong.timerUrgent{color:#ff5e67;text-shadow:0 0 18px #ff5e6730}
+.timerState{font-size:9px;letter-spacing:1.5px;font-weight:900;color:#9aacc7;border:1px solid #354762;border-radius:20px;padding:6px 9px}
+.bidTimerControls{display:flex;align-items:end;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.bidTimerControls label{display:flex;align-items:center;gap:9px;color:#91a5c4;font-size:11px;font-weight:700}
+.bidTimerControls input{width:90px;background:#09111f;border:1px solid #2b3d58;border-radius:9px;padding:10px;color:#f3f7ff;outline:none}
+.bidTimerControls input:focus{border-color:#f5c400}
+@media(max-width:480px){.bidTimerControls{flex-direction:column;align-items:stretch}.bidTimerControls label{justify-content:space-between}.bidTimerControls button{width:100%}}
