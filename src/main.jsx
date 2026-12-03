@@ -35,7 +35,7 @@ function App() {
   const [purchases, setPurchases] = useState([]);
   const [unsoldPlayers, setUnsoldPlayers] = useState([]);
   const resolvedPlayerIndex = useRef(-1);
-  const [bidTimer, setBidTimer] = useState({ durationSeconds: 30, remainingSeconds: 30, deadlineMs: null, running: false });
+  const [bidTimer, setBidTimer] = useState({ durationSeconds: 30, remainingSeconds: 30, deadlineMs: null, running: false, paused: false });
   const [timerNow, setTimerNow] = useState(Date.now());
   const [roomReady, setRoomReady] = useState(false);
   const [syncMessage, setSyncMessage] = useState("Connecting to shared auction room…");
@@ -152,7 +152,7 @@ function App() {
     }
   }, [timerNow, bidTimer.running, bidTimer.deadlineMs]);
 
-  // Host sets the duration only. A live countdown is not paused or manually started.
+  // Host controls timer duration and can pause/resume the live countdown.
   function updateTimerDuration(value) {
     const seconds = Math.max(1, Math.min(600, Number(value) || 1));
     setBidTimer((previous) => ({
@@ -164,12 +164,21 @@ function App() {
 
   function restartBidTimer() {
     const seconds = Math.max(1, Number(bidTimer.durationSeconds || 30));
-    setBidTimer((previous) => ({ ...previous, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true }));
+    setBidTimer((previous) => ({ ...previous, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true, paused: false }));
+  }
+
+  function toggleAuctionPause() {
+    if (profile?.role !== "host") return;
+    if (bidTimer.running) {
+      setBidTimer((previous) => ({ ...previous, remainingSeconds: timerRemaining, deadlineMs: null, running: false, paused: true }));
+    } else if (bidTimer.paused && timerRemaining > 0) {
+      setBidTimer((previous) => ({ ...previous, deadlineMs: Date.now() + timerRemaining * 1000, running: true, paused: false }));
+    }
   }
 
   // On the first load, the host starts the first player's countdown automatically.
   useEffect(() => {
-    if (profile?.role !== "host" || !roomReady || !currentPlayer || bidTimer.running || Number(bidTimer.remainingSeconds || 0) <= 0) return;
+    if (profile?.role !== "host" || !roomReady || !currentPlayer || bidTimer.running || bidTimer.paused || Number(bidTimer.remainingSeconds || 0) <= 0) return;
     const seconds = Math.max(1, Number(bidTimer.durationSeconds || 30));
     setBidTimer((previous) => ({ ...previous, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true }));
   }, [profile, roomReady, currentPlayer, bidTimer.running, bidTimer.remainingSeconds, bidTimer.durationSeconds]);
@@ -196,7 +205,7 @@ function App() {
       setCurrentBid(getOpeningBid(players[nextIndex].reserve_price_lakh));
       setBidTeam("CSK");
       const seconds = Math.max(1, Number(bidTimer.durationSeconds || 30));
-      setBidTimer({ durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true });
+      setBidTimer({ durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true, paused: false });
     } else {
       setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false }));
     }
@@ -388,7 +397,7 @@ function App() {
               <div className="bidTimerPanel">
                 <div className="bidTimerHeader"><span className="bidLabel">BIDDING TIMER</span><strong className={timerRemaining <= 10 ? "timerUrgent" : ""}>{String(Math.floor(timerRemaining / 60)).padStart(2, "0")}:{String(timerRemaining % 60).padStart(2, "0")}</strong><span className="timerState">{bidTimer.running ? (timerRemaining === 0 ? "TIME UP" : "RUNNING") : "PAUSED"}</span></div>
                 <div className="bidTimerControls">
-                  {profile.role === "host" && <label>Timer duration (seconds) <input aria-label="Bidding timer duration in seconds" type="number" min="1" max="600" value={bidTimer.durationSeconds} onChange={(event) => updateTimerDuration(event.target.value)} /></label>}
+                  {profile.role === "host" && <><label>Timer duration (seconds) <input aria-label="Bidding timer duration in seconds" type="number" min="1" max="600" value={bidTimer.durationSeconds} onChange={(event) => updateTimerDuration(event.target.value)} /></label><button className="secondary" onClick={toggleAuctionPause} disabled={!bidTimer.running && !bidTimer.paused}>{bidTimer.paused ? "▶ Resume Auction" : "Ⅱ Pause Auction"}</button></>}
                 </div>
                 <div className="auctionFootnote">{profile.role === "host" ? "Timer starts automatically for each player and resets after every bid. Expiry settles the lot automatically." : "Countdown starts automatically and refreshes with every new bid."}</div>
               </div>
