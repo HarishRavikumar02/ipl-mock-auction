@@ -215,8 +215,19 @@ function App() {
                       <div><span>SQUAD SLOTS USED</span><strong>{MAX_SQUAD_SIZE - Number(teamSetup[team].squadSlots || 0) + purchases.filter((purchase) => purchase.team === team).length} / {MAX_SQUAD_SIZE}</strong></div>
                       <div><span>OVERSEAS SLOTS USED</span><strong>{MAX_OVERSEAS_SLOTS - Number(teamSetup[team].osSlots || 0) + purchases.filter((purchase) => purchase.team === team && !String(purchase.country || "").toLowerCase().includes("india")).length} / {MAX_OVERSEAS_SLOTS}</strong></div>
                     </div>
-                    <div className="teamSquadLine"><span>Squad acquired</span><strong>{purchases.filter((purchase) => purchase.team === team).length} players</strong></div>
-                    {purchases.filter((purchase) => purchase.team === team).length > 0 && <div className="teamSquadLine"><span>Latest acquisitions</span><strong>{purchases.filter((purchase) => purchase.team === team).slice(-3).map((purchase) => purchase.playerName).join(", ")}</strong></div>}
+                    <details className="teamPurchasesDropdown">
+                      <summary>Players bought in auction ({purchases.filter((purchase) => purchase.team === team).length})</summary>
+                      <div className="teamPurchasesList">
+                        {purchases.filter((purchase) => purchase.team === team).length === 0
+                          ? <p>No players bought yet.</p>
+                          : purchases.filter((purchase) => purchase.team === team).map((purchase, index) => (
+                            <div className="teamPurchaseRow" key={purchase.playerId || index}>
+                              <span>{purchase.playerName}<small>{String(purchase.country || "").toLowerCase().includes("india") ? "Indian" : "Overseas"}</small></span>
+                              <strong>{formatBid(purchase.amountLakh)}</strong>
+                            </div>
+                          ))}
+                      </div>
+                    </details>
                   </article>
                 ))}
               </div>
