@@ -341,6 +341,7 @@ function App() {
           {profile?.role === "host" && <button className={activeTab === "setup" ? "active" : ""} onClick={() => setActiveTab("setup")}><span>01</span> Auction Setup</button>}
           <button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><span>02</span> Live Auction</button>
           <button className={activeTab === "teams" ? "active" : ""} onClick={() => setActiveTab("teams")}><span>03</span> Team Overview</button>
+          <button className={activeTab === "unsold" ? "active" : ""} onClick={() => setActiveTab("unsold")}><span>04</span> Unsold Players</button>
         </nav>)}
 
         {session && profile?.role === "host" && activeTab === "setup" && (
@@ -394,11 +395,18 @@ function App() {
               <div className="bidBox"><div className="bidLabel">CURRENT BID</div><div className="amount">{formatBid(currentBid)}</div><div className="bidBy">Leading franchise</div><div className="bidTeamSelect" style={{ "--team-color": TEAM_COLORS[bidTeam] }}><span className="teamBadge">{bidTeam}</span><span className="leadingFranchise">{bidTeam}</span></div></div>
               <div className="auctionButtons">{profile.role === "owner" && <button className="primary bidButton" onClick={handleNextBid} disabled={!canTeamBid(profile.franchise) || !bidTimer.running}>＋ Place Next Bid · {profile.franchise}</button>}{profile.role === "host" && <button className="secondary" onClick={handleNextPlayer} disabled={currentPlayerIndex >= players.length - 1}>Skip / Next Player →</button>}</div>
               <div className="auctionFootnote">{!canTeamBid(profile.role === "owner" ? profile.franchise : bidTeam) ? (profile.role === "owner" ? profile.franchise : bidTeam) + " is ineligible to bid for this player: squad capacity is full, overseas limit is full for an overseas player, or setup is incomplete." : syncMessage + ". The highest bidder wins automatically when the timer expires."}</div>
+            </section>
+          </main>
+        )}
+
+        {session && activeTab === "unsold" && (
+          <main>
+            <section className="panel">
+              <div className="sectionHead"><div><p className="eyebrow">LOT RESULTS</p><h1>Unsold Players</h1><p className="muted">Players with no bids at timer expiry are listed here.</p></div><div className="pill">{unsoldPlayers.length} UNSOLD</div></div>
               <section className="unsoldPlayersPanel">
-                <div className="unsoldPlayersHead"><div><p className="eyebrow">LOT RESULTS</p><h2>Unsold Players</h2></div><span className="purchaseCount">{unsoldPlayers.length}</span></div>
                 {unsoldPlayers.length === 0
-                  ? <p className="unsoldEmpty">No unsold players yet. Players with no bids will be listed here when their timer expires.</p>
-                  : <div className="unsoldPlayersList">{unsoldPlayers.map((player, index) => <div className="unsoldPlayerRow" key={player.playerId || index}><div><strong>{player.playerName}</strong><small>{player.country || "Country unavailable"}</small></div><span>UNSOLD</span></div>)}</div>}
+                  ? <p className="unsoldEmpty">No unsold players yet. They will appear here automatically when a player’s timer expires without a bid.</p>
+                  : <div className="unsoldPlayersList">{unsoldPlayers.map((player, index) => <div className="unsoldPlayerRow" key={player.playerId || index}><div><strong>{player.playerName}</strong><small>{player.country || "Country unavailable"} · Base price {formatBid(player.reservePriceLakh)}</small></div><span>UNSOLD</span></div>)}</div>}
               </section>
             </section>
           </main>
