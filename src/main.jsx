@@ -4,7 +4,9 @@ import { supabase } from "./supabase";
 import { getNextBid, formatBid, getOpeningBid } from "./bidding";
 import "./style.css";
 
-const TEAMS = ["CSK", "MI", "RCB", "KKR", "DC", "SRH", "RR", "PBKS", "GT", "LSG"];\nconst MAX_SQUAD_SIZE = 25;\nconst MAX_OVERSEAS_SLOTS = 8;
+const TEAMS = ["CSK", "MI", "RCB", "KKR", "DC", "SRH", "RR", "PBKS", "GT", "LSG"];
+const MAX_SQUAD_SIZE = 25;
+const MAX_OVERSEAS_SLOTS = 8;
 const TEAM_COLORS = {
   CSK: "#f5c400", MI: "#2784ff", RCB: "#ef4444", KKR: "#a855f7",
   DC: "#3b82f6", SRH: "#f97316", RR: "#ec4899", PBKS: "#e11d48",
@@ -91,17 +93,18 @@ function App() {
   function handleSellPlayer() {
     const setup = teamSetup[bidTeam];
     const purse = Number(setup.purse);
-    const slots = Number(setup.squadSlots);
+    const teamPurchases = purchases.filter((purchase) => purchase.team === bidTeam);
+    const squadUsed = teamPurchases.length;
+    const overseasUsed = teamPurchases.filter((purchase) => !String(purchase.country || "").toLowerCase().includes("india")).length;
     const costCr = currentBid / 100;
     const isOverseas = !String(currentPlayer.country || "").toLowerCase().includes("india");
-    const osSlots = Number(setup.osSlots);
-    if (setup.purse === "" || setup.squadSlots === "" || setup.osSlots === "") {
-      window.alert("Please configure purse, squad slots, and overseas slots for this franchise in Auction Setup.");
+    if (setup.purse === "") {
+      window.alert("Please configure the purse for this franchise in Auction Setup.");
       return;
     }
     if (purse < costCr) { window.alert(bidTeam + " does not have enough purse remaining."); return; }
-    if (slots < 1) { window.alert(bidTeam + " has no vacant squad slots."); return; }
-    if (isOverseas && osSlots < 1) { window.alert(bidTeam + " has no overseas slots remaining."); return; }
+    if (squadUsed >= MAX_SQUAD_SIZE) { window.alert(bidTeam + " has reached the maximum squad size of 25 players."); return; }
+    if (isOverseas && overseasUsed >= MAX_OVERSEAS_SLOTS) { window.alert(bidTeam + " has reached the maximum of 8 overseas players."); return; }
     setPurchases((previous) => [...previous, { team: bidTeam, playerId: currentPlayer.id, playerName: currentPlayer.player_name, amountLakh: currentBid, country: currentPlayer.country }]);
     setTeamSetup((previous) => ({ ...previous, [bidTeam]: { ...previous[bidTeam], purse: (purse - costCr).toFixed(2) } }));
     handleNextPlayer();
@@ -193,8 +196,8 @@ function App() {
                     <div className="teamCardHead"><span className="teamBadge">{team}</span><div><h3>{team}</h3><span className="teamCaption">FRANCHISE</span></div><span className="teamStatus">SETUP</span></div>
                     <div className="teamMetrics">
                       <div><span>PURSE REMAINING</span><strong>{teamSetup[team].purse === "" ? "—" : `₹${teamSetup[team].purse}`}<small>{teamSetup[team].purse === "" ? "" : " Cr"}</small></strong></div>
-                      <div><span>SQUAD SLOTS</span><strong>{teamSetup[team].squadSlots || "—"}</strong></div>
-                      <div><span>OS SLOTS</span><strong>{teamSetup[team].osSlots || "—"}</strong></div>
+                      <div><span>SQUAD SLOTS USED</span><strong>{purchases.filter((purchase) => purchase.team === team).length} / {MAX_SQUAD_SIZE}</strong></div>
+                      <div><span>OVERSEAS SLOTS USED</span><strong>{purchases.filter((purchase) => purchase.team === team && !String(purchase.country || "").toLowerCase().includes("india")).length} / {MAX_OVERSEAS_SLOTS}</strong></div>
                     </div>
                     <div className="teamSquadLine"><span>Squad acquired</span><strong>{purchases.filter((purchase) => purchase.team === team).length} players</strong></div>
                     {purchases.filter((purchase) => purchase.team === team).length > 0 && <div className="teamSquadLine"><span>Latest acquisitions</span><strong>{purchases.filter((purchase) => purchase.team === team).slice(-3).map((purchase) => purchase.playerName).join(", ")}</strong></div>}
