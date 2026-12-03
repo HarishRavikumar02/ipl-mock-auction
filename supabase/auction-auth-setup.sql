@@ -95,7 +95,7 @@ declare
   v_current_bid numeric;
   v_proposed_bid numeric;
   v_expected_next numeric;
-  v_increment numeric;
+  v_increment numeric;\n  v_team_setup jsonb;\n  v_purchases jsonb;\n  v_squad_used integer;\n  v_overseas_used integer;\n  v_is_overseas boolean;\n  v_player_country text;\n  v_purse numeric;
 begin
   if v_uid is null then raise exception 'Sign in to sync auction room'; end if;
   select role, franchise into v_role, v_franchise
@@ -129,6 +129,33 @@ begin
   v_expected_next := v_current_bid + v_increment;
   if v_proposed_bid is distinct from v_expected_next then
     raise exception 'Another owner placed a bid first. Refresh the auction and try again.';
+  end if;
+
+  v_team_setup := v_current->'teamSetup'->v_franchise;
+  v_purchases := coalesce(v_current->'purchases', '[]'::jsonb);
+  if v_team_setup is null or coalesce(v_team_setup->>'purse','') = ''
+     or coalesce(v_team_setup->>'squadSlots','') = ''
+     or coalesce(v_team_setup->>'osSlots','') = '' then
+    raise exception 'Host has not completed setup for your franchise';
+  end if;
+  v_purse := (v_team_setup->>'purse')::numeric;
+  if v_purse < v_proposed_bid / 100 then
+    raise exception 'Your franchise purse is insufficient for this bid';
+  end if;
+
+  select country into v_player_country from public.players
+    order by list_serial asc offset ((v_current->>'currentPlayerIndex')::integer) limit 1;
+  v_is_overseas := position('india' in lower(coalesce(v_player_country,''))) = 0;
+  select count(*) into v_squad_used from jsonb_array_elements(v_purchases) item
+    where item->>'team' = v_franchise;
+  v_squad_used := 25 - (v_team_setup->>'squadSlots')::integer + v_squad_used;
+  if v_squad_used >= 25 then raise exception 'Your franchise squad capacity is full'; end if;
+  select count(*) into v_overseas_used from jsonb_array_elements(v_purchases) item
+    where item->>'team' = v_franchise
+      and position('india' in lower(coalesce(item->>'country',''))) = 0;
+  v_overseas_used := 8 - (v_team_setup->>'osSlots')::integer + v_overseas_used;
+  if v_is_overseas and v_overseas_used >= 8 then
+    raise exception 'Your franchise overseas-player limit is full';
   end if;
 
   update public.auction_room_state
