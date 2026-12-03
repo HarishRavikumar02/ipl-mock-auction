@@ -33,6 +33,8 @@ function App() {
   const [activeTab, setActiveTab] = useState("setup");
   const [teamSetup, setTeamSetup] = useState(emptyTeamSetup);
   const [purchases, setPurchases] = useState([]);
+  const [unsoldPlayers, setUnsoldPlayers] = useState([]);
+  const resolvedPlayerIndex = useRef(-1);
   const [bidTimer, setBidTimer] = useState({ durationSeconds: 30, remainingSeconds: 30, deadlineMs: null, running: false });
   const [timerNow, setTimerNow] = useState(Date.now());
   const [roomReady, setRoomReady] = useState(false);
@@ -85,6 +87,7 @@ function App() {
       if (Number.isFinite(state.currentBid)) setCurrentBid(state.currentBid);
       if (state.bidTeam && TEAMS.includes(state.bidTeam)) setBidTeam(state.bidTeam);
       if (Array.isArray(state.purchases)) setPurchases(state.purchases);
+      if (Array.isArray(state.unsoldPlayers)) setUnsoldPlayers(state.unsoldPlayers);
       if (state.bidTimer) setBidTimer(state.bidTimer);
     };
     async function loadRoom() {
@@ -106,7 +109,7 @@ function App() {
 
   useEffect(() => {
     if (!roomReady || !session || !profile || !["host", "owner"].includes(profile.role)) return;
-    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, bidTimer };
+    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer };
     const stateJson = JSON.stringify(state);
     if (stateJson === lastSyncedJson.current) return;
     lastSyncedJson.current = stateJson;
@@ -124,12 +127,13 @@ function App() {
             if (Number.isFinite(fresh.currentBid)) setCurrentBid(fresh.currentBid);
             if (fresh.bidTeam && TEAMS.includes(fresh.bidTeam)) setBidTeam(fresh.bidTeam);
             if (Array.isArray(fresh.purchases)) setPurchases(fresh.purchases);
+            if (Array.isArray(fresh.unsoldPlayers)) setUnsoldPlayers(fresh.unsoldPlayers);
             if (fresh.bidTimer) setBidTimer(fresh.bidTimer);
           }
         }
       } else setSyncMessage("Shared auction room connected");
     });
-  }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, bidTimer]);
+  }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer]);
 
   const currentPlayer = players[currentPlayerIndex];
 
@@ -148,24 +152,44 @@ function App() {
     }
   }, [timerNow, bidTimer.running, bidTimer.deadlineMs]);
 
+  // Host sets the duration only. A live countdown is not paused or manually started.
   function updateTimerDuration(value) {
     const seconds = Math.max(1, Math.min(600, Number(value) || 1));
-    setBidTimer((previous) => ({ ...previous, durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: null, running: false }));
+    setBidTimer((previous) => ({ ...previous, durationSeconds: seconds }));
   }
 
-  function startBidTimer() {
-    const remaining = Math.max(1, Number(bidTimer.remainingSeconds || bidTimer.durationSeconds || 30));
-    setBidTimer((previous) => ({ ...previous, remainingSeconds: remaining, deadlineMs: Date.now() + remaining * 1000, running: true }));
+  function restartBidTimer() {
+    const seconds = Math.max(1, Number(bidTimer.durationSeconds || 30));
+    setBidTimer((previous) => ({ ...previous, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true }));
   }
 
-  function pauseBidTimer() {
-    const remaining = bidTimer.deadlineMs ? Math.max(0, Math.ceil((bidTimer.deadlineMs - Date.now()) / 1000)) : bidTimer.remainingSeconds;
-    setBidTimer((previous) => ({ ...previous, remainingSeconds: remaining, deadlineMs: null, running: false }));
-  }
-
-  function resetBidTimer() {
-    setBidTimer((previous) => ({ ...previous, remainingSeconds: previous.durationSeconds, deadlineMs: null, running: false }));
-  }
+  // Host automatically resolves the lot when the shared countdown expires.
+  useEffect(() => {
+    if (profile?.role !== "host" || !bidTimer.running || timerRemaining > 0 || resolvedPlayerIndex.current === currentPlayerIndex || !currentPlayer) return;
+    resolvedPlayerIndex.current = currentPlayerIndex;
+    const openingBid = getOpeningBid(currentPlayer.reserve_price_lakh);
+    const hasBid = currentBid > openingBid;
+    if (hasBid) {
+      const team = bidTeam;
+      const setup = teamSetup[team];
+      const purse = Number(setup?.purse || 0);
+      const costCr = currentBid / 100;
+      setPurchases((previous) => [...previous, { team, playerId: currentPlayer.id, playerName: currentPlayer.player_name, amountLakh: currentBid, country: currentPlayer.country }]);
+      setTeamSetup((previous) => ({ ...previous, [team]: { ...previous[team], purse: (purse - costCr).toFixed(2) } }));
+    } else {
+      setUnsoldPlayers((previous) => previous.some((player) => player.playerId === currentPlayer.id) ? previous : [...previous, { playerId: currentPlayer.id, playerName: currentPlayer.player_name, country: currentPlayer.country, reservePriceLakh: currentPlayer.reserve_price_lakh }]);
+    }
+    const nextIndex = currentPlayerIndex + 1;
+    if (nextIndex < players.length) {
+      setCurrentPlayerIndex(nextIndex);
+      setCurrentBid(getOpeningBid(players[nextIndex].reserve_price_lakh));
+      setBidTeam("CSK");
+      const seconds = Math.max(1, Number(bidTimer.durationSeconds || 30));
+      setBidTimer({ durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true });
+    } else {
+      setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false }));
+    }
+  }, [profile, bidTimer.running, timerRemaining, currentPlayerIndex, currentPlayer, currentBid, bidTeam, teamSetup, players]);
 
   async function handleAuth(mode) {
     setAuthBusy(true);
@@ -227,12 +251,14 @@ function App() {
   }
 
   function handleNextBid() {
-    if (!canTeamBid(bidTeam)) {
-      window.alert(bidTeam + " cannot bid for this player because its squad or overseas limit is full.");
+    const team = profile.franchise;
+    if (!canTeamBid(team)) {
+      window.alert(team + " cannot bid for this player because its squad or overseas limit is full.");
       return;
     }
-    setBidTeam(profile.franchise);
+    setBidTeam(team);
     setCurrentBid((previousBid) => getNextBid(previousBid));
+    restartBidTimer();
   }
 
   function handleSellPlayer() {
@@ -258,13 +284,15 @@ function App() {
   }
 
   function handleNextPlayer() {
-    if (currentPlayerIndex < players.length - 1) {
-      const nextIndex = currentPlayerIndex + 1;
-      setCurrentPlayerIndex(nextIndex);
-      setCurrentBid(getOpeningBid(players[nextIndex].reserve_price_lakh));
-      setBidTeam("CSK");
-      setBidTimer((previous) => ({ ...previous, remainingSeconds: previous.durationSeconds, deadlineMs: null, running: false }));
-    }
+    // Explicit host skip: advance and immediately begin the next lot's countdown.
+    if (profile?.role !== "host" || currentPlayerIndex >= players.length - 1) return;
+    resolvedPlayerIndex.current = currentPlayerIndex;
+    const nextIndex = currentPlayerIndex + 1;
+    setCurrentPlayerIndex(nextIndex);
+    setCurrentBid(getOpeningBid(players[nextIndex].reserve_price_lakh));
+    setBidTeam("CSK");
+    const seconds = Math.max(1, Number(bidTimer.durationSeconds || 30));
+    setBidTimer({ durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true });
   }
 
   if (loading) return <div className="app shell"><div className="loadingCard">Loading auction players…</div></div>;
