@@ -94,12 +94,14 @@ function App() {
     const setup = teamSetup[bidTeam];
     const purse = Number(setup.purse);
     const teamPurchases = purchases.filter((purchase) => purchase.team === bidTeam);
-    const squadUsed = teamPurchases.length;
-    const overseasUsed = teamPurchases.filter((purchase) => !String(purchase.country || "").toLowerCase().includes("india")).length;
+    const initialSquadFilled = MAX_SQUAD_SIZE - Number(setup.squadSlots || 0);
+    const initialOverseasFilled = MAX_OVERSEAS_SLOTS - Number(setup.osSlots || 0);
+    const squadUsed = initialSquadFilled + teamPurchases.length;
+    const overseasUsed = initialOverseasFilled + teamPurchases.filter((purchase) => !String(purchase.country || "").toLowerCase().includes("india")).length;
     const costCr = currentBid / 100;
     const isOverseas = !String(currentPlayer.country || "").toLowerCase().includes("india");
-    if (setup.purse === "") {
-      window.alert("Please configure the purse for this franchise in Auction Setup.");
+    if (setup.purse === "" || setup.squadSlots === "" || setup.osSlots === "") {
+      window.alert("Please configure purse, vacant squad slots, and vacant overseas slots for this franchise in Auction Setup.");
       return;
     }
     if (purse < costCr) { window.alert(bidTeam + " does not have enough purse remaining."); return; }
