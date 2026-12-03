@@ -356,7 +356,7 @@ function App() {
           </section>
         ) : (
           <section className="authBar"><span>Signed in as <strong>{session.user.user_metadata?.display_name || session.user.email || "Guest"}</strong> · Role: <strong>{profile?.role || "player"}</strong>{profile?.franchise ? " · Franchise: " + profile.franchise : ""}</span><button className="secondary" onClick={handleSignOut}>Sign Out</button>
-            {profile && profile.role !== "host" && !profile.franchise && !session.user.is_anonymous && <div className="claimFranchise"><label>Choose your franchise<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => <option key={team}>{team}</option>)}</select></label><button className="primary" disabled={authBusy} onClick={handleClaimTeam}>Claim Franchise</button></div>}
+            {profile && profile.role !== "host" && !profile.franchise && <div className="claimFranchise"><label>Choose your franchise<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => <option key={team}>{team}</option>)}</select></label><button className="primary" disabled={authBusy} onClick={handleClaimTeam}>Claim Franchise</button></div>}
             {authMessage && <span className="authMessage">{authMessage}</span>}
           </section>
         )}
