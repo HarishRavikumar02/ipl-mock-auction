@@ -145,7 +145,7 @@ function App() {
       window.alert(bidTeam + " cannot bid for this player because its squad or overseas limit is full.");
       return;
     }
-    setCurrentBid((previousBid) => getNextBid(previousBid));
+    setBidTeam(profile.franchise);\n    setCurrentBid((previousBid) => getNextBid(previousBid));
   }
 
   function handleSellPlayer() {
