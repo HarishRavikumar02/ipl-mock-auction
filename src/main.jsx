@@ -378,7 +378,7 @@ function App() {
                         <span className={isConfigured ? "teamStatus teamStatusReady" : "teamStatus"}>{isConfigured ? "READY" : "SETUP"}</span>
                       </div>
                       <div className="teamMetrics">
-                        <div className="teamMetric purseMetric"><span><icon></icon>PURSE REMAINING</span><strong>{teamSetup[team].purse === "" ? "—" : `₹${Number(teamSetup[team].purse).toFixed(2)}`}<small>{teamSetup[team].purse === "" ? "" : "Cr"}</small></strong></div>
+                        <div className="teamMetric purseMetric"><span>PURSE REMAINING</span><strong>{teamSetup[team].purse === "" ? "—" : `₹${Number(teamSetup[team].purse).toFixed(2)}`}<small>{teamSetup[team].purse === "" ? "" : "Cr"}</small></strong></div>
                         <div className="teamMetric"><span>SQUAD USED</span><strong>{squadUsed}<small>/ 25</small></strong></div>
                         <div className="teamMetric"><span>OVERSEAS USED</span><strong>{overseasUsed}<small>/ 8</small></strong></div>
                       </div>
