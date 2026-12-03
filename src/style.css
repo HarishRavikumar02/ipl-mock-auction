@@ -166,3 +166,17 @@ footer b{color:#f5c400;margin:0 5px}
  .purchasePlayerInfo>strong{font-size:12px}
  .purchasePrice strong{font-size:13px}
 }
+
+/* Auction lot results: unsold players */
+.unsoldPlayersPanel{margin-top:22px;padding:18px 20px;border:1px solid #2b3d57;background:linear-gradient(145deg,#111d30,#0b1422);border-radius:16px}
+.unsoldPlayersHead{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:13px;border-bottom:1px solid #25354c}
+.unsoldPlayersHead .eyebrow{margin-bottom:5px}
+.unsoldPlayersHead h2{font-size:20px;margin:0}
+.unsoldEmpty{margin:0;padding:17px 4px 3px;color:#8296b5;font-size:12px;line-height:1.6}
+.unsoldPlayersList{display:grid;gap:0}
+.unsoldPlayerRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 5px;border-bottom:1px solid #223149}
+.unsoldPlayerRow:last-child{border-bottom:0}
+.unsoldPlayerRow>div{display:grid;gap:5px;min-width:0}
+.unsoldPlayerRow strong{font-size:13px;color:#eaf1ff;overflow-wrap:anywhere}
+.unsoldPlayerRow small{font-size:10px;color:#8195b4}
+.unsoldPlayerRow>span{flex-shrink:0;font-size:8px;font-weight:900;letter-spacing:1px;padding:6px 8px;border-radius:7px;color:#ff9b9b;background:#3a2028;border:1px solid #60313a}
