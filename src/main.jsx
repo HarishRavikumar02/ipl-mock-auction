@@ -20,6 +20,13 @@ function App() {
   const [players, setPlayers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [session, setSession] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authMessage, setAuthMessage] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [claimTeam, setClaimTeam] = useState("CSK");
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
   const [currentBid, setCurrentBid] = useState(0);
   const [bidTeam, setBidTeam] = useState("CSK");
@@ -186,7 +193,22 @@ function App() {
           <div className="headerMeta"><span className="liveIndicator"></span> AUCTION CONTROL <span className="metaDivider">/</span> {players.length} PLAYERS DATABASE</div>
         </header>
 
-        <nav className="mainNav">
+
+        {!session ? (
+          <section className="panel authPanel">
+            <p className="eyebrow">SECURE AUCTION ACCESS</p><h1>Sign in to the Auction Room</h1>
+            <p className="muted">Use your email and password. New franchise owners can create an account here.</p>
+            <div className="authFields"><label>Email<input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" /></label><label>Password<input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Password" autoComplete="current-password" /></label></div>
+            <div className="auctionButtons"><button className="primary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signin")}>Sign In</button><button className="secondary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signup")}>Create Account</button></div>
+            {authMessage && <p className="authMessage">{authMessage}</p>}
+          </section>
+        ) : (
+          <section className="authBar"><span>Signed in as <strong>{session.user.email}</strong> · Role: <strong>{profile?.role || "player"}</strong>{profile?.franchise ? " · Franchise: " + profile.franchise : ""}</span><button className="secondary" onClick={handleSignOut}>Sign Out</button>
+            {profile && profile.role !== "host" && !profile.franchise && <div className="claimFranchise"><label>Choose your franchise<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => <option key={team}>{team}</option>)}</select></label><button className="primary" disabled={authBusy} onClick={handleClaimTeam}>Claim Franchise</button></div>}
+            {authMessage && <span className="authMessage">{authMessage}</span>}
+          </section>
+        )}
+\n        {session && <nav className="mainNav">
           <button className={activeTab === "setup" ? "active" : ""} onClick={() => setActiveTab("setup")}><span>01</span> Auction Setup</button>
           <button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><span>02</span> Live Auction</button>
           <button className={activeTab === "teams" ? "active" : ""} onClick={() => setActiveTab("teams")}><span>03</span> Team Overview</button>
@@ -225,7 +247,7 @@ function App() {
           </main>
         )}
 
-        {activeTab === "live" && (
+        {session && activeTab === "live" && profile && (
           <main>
             <section className="panel livePanel">
               <div className="sectionHead"><div><p className="eyebrow">LIVE PLAYER NOMINATION</p><h1>On the Auction Block</h1><p className="muted">Player {currentPlayerIndex + 1} of {players.length} · Set {currentPlayer.set_code}</p></div><div className="pill livePill"><span className="liveIndicator"></span> LIVE BIDDING</div></div>
@@ -249,7 +271,7 @@ function App() {
           </main>
         )}
 
-        {activeTab === "teams" && (
+        {session && activeTab === "teams" && (
           <main>
             <section className="panel">
               <div className="sectionHead"><div><p className="eyebrow">FRANCHISE DASHBOARD</p><h1>Team Overview</h1><p className="muted">Purse and roster usage for all ten franchises. Maximum squad size: 25, including up to 8 overseas players.</p></div><div className="pill">10 FRANCHISES</div></div>
@@ -281,7 +303,7 @@ function App() {
             </section>
           </main>
         )}
-        <footer><span>IPL MOCK AUCTION 2027</span><span>AUCTION CONTROL CONSOLE <b>•</b> BUILD 0.2</span></footer>
+        {session && <footer><span>IPL MOCK AUCTION 2027</span><span>AUCTION CONTROL CONSOLE <b>•</b> BUILD 0.3</span></footer>}
       </div>
     </div>
   );
