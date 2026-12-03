@@ -137,7 +137,7 @@ begin
       'bidTeam', v_franchise
     ), updated_at = now()
     where room_id = 'main';
-  return state from public.auction_room_state where room_id = 'main';
+  return (select state from public.auction_room_state where room_id = 'main');
 end;
 $$;
 
