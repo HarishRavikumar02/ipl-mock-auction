@@ -35,6 +35,18 @@ create trigger on_auth_user_created_auction_profile
   after insert on auth.users
   for each row execute function public.create_auction_profile();
 
+-- Backfill accounts that existed before this trigger was installed.
+insert into public.auction_profiles(user_id, role)
+select id, 'player' from auth.users
+on conflict (user_id) do nothing;
+
+-- Designate the requested existing Supabase account as auction host.
+update public.auction_profiles p
+set role = 'host', franchise = null
+from auth.users u
+where p.user_id = u.id
+  and lower(u.email) = lower('harishkumar.r.2002@gmail.com');
+
 create or replace function public.claim_franchise(p_franchise text)
 returns jsonb language plpgsql security definer set search_path = public
 as $$
