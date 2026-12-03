@@ -40,6 +40,30 @@ function App() {
   const lastSyncedJson = useRef("");
 
   useEffect(() => {
+    let active = true;
+    async function loadProfile(user) {
+      if (!user) { if (active) setProfile(null); return; }
+      const { data, error } = await supabase.from("auction_profiles").select("role, franchise").eq("user_id", user.id).maybeSingle();
+      if (!active) return;
+      if (error) setAuthMessage("Signed in, but profile could not be loaded: " + error.message);
+      else setProfile(data || { role: "player", franchise: null });
+    }
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return;
+      if (error) setAuthMessage(error.message);
+      const current = data?.session || null;
+      setSession(current);
+      loadProfile(current?.user);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, current) => {
+      if (!active) return;
+      setSession(current);
+      loadProfile(current?.user);
+    });
+    return () => { active = false; listener?.subscription?.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
     async function loadPlayers() {
       const { data, error } = await supabase.from("players").select("*").order("list_serial", { ascending: true });
       if (error) setError(error.message);
@@ -141,6 +165,35 @@ function App() {
 
   function resetBidTimer() {
     setBidTimer((previous) => ({ ...previous, remainingSeconds: previous.durationSeconds, deadlineMs: null, running: false }));
+  }
+
+  async function handleAuth(mode) {
+    setAuthBusy(true);
+    setAuthMessage("");
+    const result = mode === "signin"
+      ? await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword })
+      : await supabase.auth.signUp({ email: authEmail.trim(), password: authPassword });
+    setAuthBusy(false);
+    if (result.error) setAuthMessage(result.error.message);
+    else if (mode === "signup" && !result.data.session) setAuthMessage("Account created. Check your email to confirm the account before signing in.");
+    else setAuthMessage(mode === "signin" ? "Signed in successfully." : "Account created successfully.");
+  }
+
+  async function handleSignOut() {
+    setAuthBusy(true);
+    const { error } = await supabase.auth.signOut();
+    setAuthBusy(false);
+    if (error) setAuthMessage(error.message);
+    else { setSession(null); setProfile(null); setAuthMessage("Signed out."); setActiveTab("live"); }
+  }
+
+  async function handleClaimTeam() {
+    setAuthBusy(true);
+    setAuthMessage("");
+    const { data, error } = await supabase.rpc("claim_franchise", { p_franchise: claimTeam });
+    setAuthBusy(false);
+    if (error) setAuthMessage(error.message);
+    else { setProfile(data); setAuthMessage("Franchise claimed: " + claimTeam); }
   }
 
   async function handlePasswordReset() {
