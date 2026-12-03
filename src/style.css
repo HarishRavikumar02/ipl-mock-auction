@@ -180,3 +180,10 @@ footer b{color:#f5c400;margin:0 5px}
 .unsoldPlayerRow strong{font-size:13px;color:#eaf1ff;overflow-wrap:anywhere}
 .unsoldPlayerRow small{font-size:10px;color:#8195b4}
 .unsoldPlayerRow>span{flex-shrink:0;font-size:8px;font-weight:900;letter-spacing:1px;padding:6px 8px;border-radius:7px;color:#ff9b9b;background:#3a2028;border:1px solid #60313a}
+
+/* Guest sign-in */
+.guestSignIn{display:flex;align-items:flex-end;gap:12px;margin-top:18px;padding-top:17px;border-top:1px solid #26364d}
+.guestSignIn label{display:grid;gap:7px;flex:1;color:#9db0cb;font-size:12px;font-weight:700}
+.guestSignIn input{width:100%;min-width:0;padding:12px 13px;border:1px solid #31445f;border-radius:10px;background:#0b1422;color:#edf4ff;font:inherit;outline:none}
+.guestSignIn input:focus{border-color:#6c9fff;box-shadow:0 0 0 3px #3b82f622}
+@media(max-width:560px){.guestSignIn{align-items:stretch;flex-direction:column}.guestSignIn button{width:100%}}
