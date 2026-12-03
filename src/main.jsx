@@ -276,8 +276,7 @@ function App() {
                 <div className="bidTimerHeader"><span className="bidLabel">BIDDING TIMER</span><strong className={timerRemaining <= 10 ? "timerUrgent" : ""}>{String(Math.floor(timerRemaining / 60)).padStart(2, "0")}:{String(timerRemaining % 60).padStart(2, "0")}</strong><span className="timerState">{bidTimer.running ? (timerRemaining === 0 ? "TIME UP" : "RUNNING") : "PAUSED"}</span></div>
                 <div className="bidTimerControls">
                   {profile.role === "host" && <label>Duration (seconds) <input aria-label="Bidding timer duration in seconds" type="number" min="1" max="600" value={bidTimer.durationSeconds} onChange={(event) => updateTimerDuration(event.target.value)} /></label>}
-                  {!bidTimer.running ? <button className="primary" onClick={startBidTimer} disabled={timerRemaining === 0 && !bidTimer.durationSeconds}>Start Timer</button> : <button className="secondary" onClick={pauseBidTimer}>Pause</button>}
-                  <button className="secondary" onClick={resetBidTimer}>Reset</button>
+                  {profile.role === "host" && <>{!bidTimer.running ? <button className="primary" onClick={startBidTimer} disabled={timerRemaining === 0 && !bidTimer.durationSeconds}>Start Timer</button> : <button className="secondary" onClick={pauseBidTimer}>Pause</button>}<button className="secondary" onClick={resetBidTimer}>Reset</button></>}
                 </div>
                 <div className="auctionFootnote">Timer controls are shared live with everyone in the auction room. Change duration during bidding, pause, or reset.</div>
               </div>
