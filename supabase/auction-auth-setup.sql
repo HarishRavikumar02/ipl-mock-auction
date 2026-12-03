@@ -107,7 +107,14 @@ declare
   v_current_bid numeric;
   v_proposed_bid numeric;
   v_expected_next numeric;
-  v_increment numeric;\n  v_team_setup jsonb;\n  v_purchases jsonb;\n  v_squad_used integer;\n  v_overseas_used integer;\n  v_is_overseas boolean;\n  v_player_country text;\n  v_purse numeric;
+  v_increment numeric;
+  v_team_setup jsonb;
+  v_purchases jsonb;
+  v_squad_used integer;
+  v_overseas_used integer;
+  v_is_overseas boolean;
+  v_player_country text;
+  v_purse numeric;
 begin
   if v_uid is null then raise exception 'Sign in to sync auction room'; end if;
   select role, franchise into v_role, v_franchise
