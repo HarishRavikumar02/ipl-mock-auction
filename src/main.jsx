@@ -163,9 +163,16 @@ function App() {
     setBidTimer((previous) => ({ ...previous, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true }));
   }
 
+  // On the first load, the host starts the first player's countdown automatically.
+  useEffect(() => {
+    if (profile?.role !== "host" || !roomReady || !currentPlayer || bidTimer.running || Number(bidTimer.remainingSeconds || 0) <= 0) return;
+    const seconds = Math.max(1, Number(bidTimer.durationSeconds || 30));
+    setBidTimer((previous) => ({ ...previous, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true }));
+  }, [profile, roomReady, currentPlayer, bidTimer.running, bidTimer.remainingSeconds, bidTimer.durationSeconds]);
+
   // Host automatically resolves the lot when the shared countdown expires.
   useEffect(() => {
-    if (profile?.role !== "host" || !bidTimer.running || timerRemaining > 0 || resolvedPlayerIndex.current === currentPlayerIndex || !currentPlayer) return;
+    if (profile?.role !== "host" || timerRemaining > 0 || resolvedPlayerIndex.current === currentPlayerIndex || !currentPlayer) return;
     resolvedPlayerIndex.current = currentPlayerIndex;
     const openingBid = getOpeningBid(currentPlayer.reserve_price_lakh);
     const hasBid = currentBid > openingBid;
