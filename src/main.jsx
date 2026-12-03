@@ -227,7 +227,7 @@ function App() {
           </section>
         )}
 
-        {session && <nav className="mainNav">
+        {session && (\n        <nav className="mainNav">
           {profile?.role === "host" && <button className={activeTab === "setup" ? "active" : ""} onClick={() => setActiveTab("setup")}><span>01</span> Auction Setup</button>}
           <button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><span>02</span> Live Auction</button>
           <button className={activeTab === "teams" ? "active" : ""} onClick={() => setActiveTab("teams")}><span>03</span> Team Overview</button>
