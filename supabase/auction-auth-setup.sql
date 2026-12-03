@@ -68,4 +68,4 @@ grant execute on function public.claim_franchise(text) to authenticated;
 
 -- Host designation: run manually after the host has signed up, replacing the email.
 -- update public.auction_profiles p set role='host', franchise=null
--- from auth.users u where p.user_id=u.id and u.email='HOST_EMAIL_HERE';
+-- from auth.users u where p.user_id=u.id and u.email='harishkumar.r.2002@gmail.com';
