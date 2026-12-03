@@ -69,3 +69,77 @@ grant execute on function public.claim_franchise(text) to authenticated;
 -- Host designation: run manually after the host has signed up, replacing the email.
 -- update public.auction_profiles p set role='host', franchise=null
 -- from auth.users u where p.user_id=u.id and u.email='harishkumar.r.2002@gmail.com';
+
+
+-- Secure shared-room writes. Authenticated users may read the live room;
+-- writes go through this SECURITY DEFINER RPC so the role and bid are checked
+-- while the single room row is locked.
+alter table public.auction_room_state enable row level security;
+drop policy if exists "Authenticated users can read auction room" on public.auction_room_state;
+create policy "Authenticated users can read auction room"
+  on public.auction_room_state for select to authenticated using (true);
+drop policy if exists "Authenticated users can update auction room" on public.auction_room_state;
+drop policy if exists "Anyone can update auction room" on public.auction_room_state;
+drop policy if exists "Authenticated users can insert auction room" on public.auction_room_state;
+drop policy if exists "Anyone can insert auction room" on public.auction_room_state;
+revoke insert, update, delete on public.auction_room_state from anon, authenticated;
+
+create or replace function public.sync_auction_room_state(p_state jsonb)
+returns jsonb language plpgsql security definer set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_role text;
+  v_franchise text;
+  v_current jsonb;
+  v_current_bid numeric;
+  v_proposed_bid numeric;
+  v_expected_next numeric;
+  v_increment numeric;
+begin
+  if v_uid is null then raise exception 'Sign in to sync auction room'; end if;
+  select role, franchise into v_role, v_franchise
+    from public.auction_profiles where user_id = v_uid;
+  if v_role is null then raise exception 'Auction profile not found'; end if;
+
+  select state into v_current from public.auction_room_state
+    where room_id = 'main' for update;
+  if v_current is null then raise exception 'Auction room state is not initialized'; end if;
+
+  if v_role = 'host' then
+    update public.auction_room_state
+      set state = p_state, updated_at = now()
+      where room_id = 'main';
+    return p_state;
+  end if;
+
+  if v_role <> 'owner' or v_franchise is null then
+    raise exception 'Only franchise owners and the host can update auction state';
+  end if;
+
+  v_current_bid := (v_current->>'currentBid')::numeric;
+  v_proposed_bid := (p_state->>'currentBid')::numeric;
+  if p_state->>'bidTeam' <> v_franchise then
+    raise exception 'You may only bid for your claimed franchise (%).', v_franchise;
+  end if;
+
+  v_increment := case when v_current_bid < 200 then 10
+                      when v_current_bid < 1000 then 20
+                      else 25 end;
+  v_expected_next := v_current_bid + v_increment;
+  if v_proposed_bid is distinct from v_expected_next then
+    raise exception 'Another owner placed a bid first. Refresh the auction and try again.';
+  end if;
+
+  update public.auction_room_state
+    set state = v_current || jsonb_build_object(
+      'currentBid', v_proposed_bid,
+      'bidTeam', v_franchise
+    ), updated_at = now()
+    where room_id = 'main';
+  return state from public.auction_room_state where room_id = 'main';
+end;
+$$;
+
+revoke all on function public.sync_auction_room_state(jsonb) from public;
+grant execute on function public.sync_auction_room_state(jsonb) to authenticated;
