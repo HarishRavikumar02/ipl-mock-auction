@@ -143,6 +143,22 @@ function App() {
     setBidTimer((previous) => ({ ...previous, remainingSeconds: previous.durationSeconds, deadlineMs: null, running: false }));
   }
 
+  async function handlePasswordReset() {
+    if (!authEmail.trim()) {
+      setAuthMessage("Enter your account email first, then click Forgot Password.");
+      return;
+    }
+    setAuthBusy(true);
+    setAuthMessage("");
+    const { error } = await supabase.auth.resetPasswordForEmail(authEmail.trim(), {
+      redirectTo: window.location.origin
+    });
+    setAuthBusy(false);
+    setAuthMessage(error
+      ? "Password reset could not be sent: " + error.message
+      : "Password reset link sent. Check your email inbox (and spam folder).");
+  }
+
   function updateTeamField(team, field, value) {
     setTeamSetup((previous) => ({ ...previous, [team]: { ...previous[team], [field]: value } }));
   }
@@ -217,7 +233,7 @@ function App() {
             <p className="eyebrow">SECURE AUCTION ACCESS</p><h1>Sign in to the Auction Room</h1>
             <p className="muted">Use your email and password. New franchise owners can create an account here.</p>
             <div className="authFields"><label>Email<input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" /></label><label>Password<input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Password" autoComplete="current-password" /></label></div>
-            <div className="auctionButtons"><button className="primary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signin")}>Sign In</button><button className="secondary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signup")}>Create Account</button></div>
+            <div className="auctionButtons"><button className="primary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signin")}>Sign In</button><button className="secondary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signup")}>Create Account</button></div>\n            <button className="secondary" disabled={authBusy || !authEmail.trim()} onClick={handlePasswordReset}>Forgot Password?</button>
             {authMessage && <p className="authMessage">{authMessage}</p>}
           </section>
         ) : (
