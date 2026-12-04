@@ -337,6 +337,11 @@ function App() {
 
   function handleNextBid() {
     const team = profile.franchise;
+    // The currently leading franchise cannot raise its own bid.
+    if (bidTeam && bidTeam === team) {
+      window.alert("Your franchise is already the leading bidder. Wait for another team to bid before raising the price.");
+      return;
+    }
     if (!canTeamBid(team)) {
       window.alert(team + " cannot bid for this player because its squad or overseas limit is full.");
       return;
