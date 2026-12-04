@@ -222,6 +222,26 @@ function App() {
     setBidTimer((previous) => ({ ...previous, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true, paused: false }));
   }
 
+  function resetAuction() {
+    if (profile?.role !== "host") return;
+    const confirmed = window.confirm("Start a new auction? This clears all purchases, unsold players, bids and auction progress, and restores the original purse and slot values for every team. Team ownership selections will be kept.");
+    if (!confirmed) return;
+    resolvedPlayerIndex.current = -1;
+    lastSyncedJson.current = "";
+    setTeamSetup(INITIAL_TEAM_SETUP);
+    setCurrentPlayerIndex(0);
+    setCurrentBid(getOpeningBid(players[0]?.reserve_price_lakh || 0));
+    setBidTeam("");
+    setPurchases([]);
+    setUnsoldPlayers([]);
+    setLotResult(null);
+    setPlayerOrderIds([]);
+    setAuctionStarted(false);
+    setBidTimer({ durationSeconds: 10, remainingSeconds: 10, deadlineMs: null, running: false, paused: false });
+    setActiveTab("live");
+    setSyncMessage("New auction reset; waiting for Host to start");
+  }
+
   function toggleAuctionPause() {
     if (profile?.role !== "host") return;
     if (bidTimer.running) {
@@ -431,7 +451,7 @@ function App() {
               <div className="bidTimerPanel">
                 <div className="bidTimerHeader"><span className="bidLabel">BIDDING TIMER</span><strong className={timerRemaining <= 10 ? "timerUrgent" : ""}>{String(Math.floor(timerRemaining / 60)).padStart(2, "0")}:{String(timerRemaining % 60).padStart(2, "0")}</strong><span className="timerState">{bidTimer.running ? (timerRemaining === 0 ? "TIME UP" : "RUNNING") : "PAUSED"}</span></div>
                 <div className="bidTimerControls">
-                  {profile.role === "host" && <><div className="timerPresetGroup" aria-label="Choose auction timer duration">{[5, 10, 15, 20].map((seconds) => <button key={seconds} type="button" className={Number(bidTimer.durationSeconds) === seconds ? "timerPreset active" : "timerPreset"} onClick={() => updateTimerDuration(seconds)} aria-pressed={Number(bidTimer.durationSeconds) === seconds}>{seconds}s</button>)}</div><button className="secondary" onClick={toggleAuctionPause} disabled={!auctionStarted || (!bidTimer.running && !bidTimer.paused)}>{bidTimer.paused ? "▶ Resume Auction" : "Ⅱ Pause Auction"}</button>{!auctionStarted && profile.franchise && <button className="primary startAuctionButton" onClick={() => { const grouped = []; for (const player of players) { const last = grouped[grouped.length - 1]; if (!last || last.set_code !== player.set_code) grouped.push({ set_code: player.set_code, players: [player] }); else last.players.push(player); } const shuffled = grouped.flatMap((group) => { const list = [...group.players]; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; }); setPlayerOrderIds(shuffled.map((player) => player.id)); setCurrentPlayerIndex(0); setCurrentBid(getOpeningBid(shuffled[0]?.reserve_price_lakh || 0)); setBidTeam(""); setLotResult(null); resolvedPlayerIndex.current = -1; setAuctionStarted(true); restartBidTimer(); }}>▶ Start Auction</button>}</>}
+                  {profile.role === "host" && <><div className="timerPresetGroup" aria-label="Choose auction timer duration">{[5, 10, 15, 20].map((seconds) => <button key={seconds} type="button" className={Number(bidTimer.durationSeconds) === seconds ? "timerPreset active" : "timerPreset"} onClick={() => updateTimerDuration(seconds)} aria-pressed={Number(bidTimer.durationSeconds) === seconds}>{seconds}s</button>)}</div><button className="secondary" onClick={toggleAuctionPause} disabled={!auctionStarted || (!bidTimer.running && !bidTimer.paused)}>{bidTimer.paused ? "▶ Resume Auction" : "Ⅱ Pause Auction"}</button>{!auctionStarted && profile.franchise && <button className="primary startAuctionButton" onClick={() => { const grouped = []; for (const player of players) { const last = grouped[grouped.length - 1]; if (!last || last.set_code !== player.set_code) grouped.push({ set_code: player.set_code, players: [player] }); else last.players.push(player); } const shuffled = grouped.flatMap((group) => { const list = [...group.players]; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; }); setPlayerOrderIds(shuffled.map((player) => player.id)); setCurrentPlayerIndex(0); setCurrentBid(getOpeningBid(shuffled[0]?.reserve_price_lakh || 0)); setBidTeam(""); setLotResult(null); resolvedPlayerIndex.current = -1; setAuctionStarted(true); restartBidTimer(); }}>▶ Start Auction</button><button className="danger resetAuctionButton" onClick={resetAuction}>↻ New Auction / Reset</button></>}</>}
                 </div>
                 <div className="auctionFootnote">{profile.role === "host" ? (auctionStarted ? "Timer runs for each player and resets after every valid bid. Expiry settles the lot automatically." : "Starting purse and squad values are preloaded. Choose a timer and press Start Auction.") : (auctionStarted ? "Countdown refreshes with every valid bid." : "Waiting for the Host to start the auction.")}</div>
               </div>
