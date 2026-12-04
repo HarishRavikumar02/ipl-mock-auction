@@ -147,6 +147,7 @@ footer b{color:#f5c400;margin:0 5px}
 .playerNationality{width:max-content;font-size:8px;font-weight:900;letter-spacing:1px;padding:4px 7px;border-radius:6px}
 .playerNationality.indian{color:#81b7ff;background:#1b3150}
 .playerNationality.overseas{color:#d5a7ff;background:#302344}
+.auctionBuyTag{width:max-content;font-size:8px;font-weight:900;letter-spacing:1px;padding:4px 7px;border-radius:6px;color:#fcd34d;background:#493713;border:1px solid #8a641c}
 .purchasePrice{flex-shrink:0;text-align:right;display:flex;flex-direction:column;gap:5px}
 .purchasePrice small{font-size:8px;letter-spacing:1px;color:#7489a8;font-weight:800}
 .purchasePrice strong{font-size:14px;color:var(--team-color);font-variant-numeric:tabular-nums}
