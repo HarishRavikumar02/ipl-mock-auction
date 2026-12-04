@@ -55,7 +55,7 @@ declare
   v_franchise text;
 begin
   if auth.uid() is null then raise exception 'Please sign in first'; end if;
-  if p_franchise not in ('CSK','MI','RCB','KKR','DC','SRH','RR','PBKS','GT','LSG') then
+  if p_franchise is not null and p_franchise not in ('CSK','MI','RCB','KKR','DC','SRH','RR','PBKS','GT','LSG') then
     raise exception 'Invalid franchise';
   end if;
 
@@ -66,17 +66,17 @@ begin
     raise exception 'This account cannot claim a franchise';
   end if;
   -- Permit a team switch only when the destination franchise is not occupied by another account.
-  if exists (select 1 from public.auction_profiles where franchise = p_franchise and user_id <> auth.uid()) then
+  if p_franchise is not null and exists (select 1 from public.auction_profiles where franchise = p_franchise and user_id <> auth.uid()) then
     raise exception 'This franchise is already selected by another owner';
   end if;
 
-  -- Unique constraint on franchise makes this reassignment race-safe.
+  -- Passing NULL allows an owner to release their own team and return to player/spectator status.
   update public.auction_profiles
   set franchise = p_franchise,
-      role = case when role = 'host' then 'host' else 'owner' end
+      role = case when role = 'host' then 'host' when p_franchise is null then 'player' else 'owner' end
   where user_id = auth.uid();
 
-  return jsonb_build_object('role',v_role,'franchise',p_franchise);
+  return jsonb_build_object('role',case when v_role = 'host' then 'host' when p_franchise is null then 'player' else 'owner' end,'franchise',p_franchise);
 end;
 $$;
 
@@ -204,6 +204,28 @@ $$;
 revoke all on function public.sync_auction_room_state(jsonb) from public;
 grant execute on function public.sync_auction_room_state(jsonb) to authenticated;
 
+
+-- Host-only action to release a franchise claim held by another owner.
+create or replace function public.remove_franchise_owner(p_user_id uuid)
+returns jsonb language plpgsql security definer set search_path = public
+as $
+declare
+  v_role text;
+  v_franchise text;
+begin
+  select role into v_role from public.auction_profiles where user_id = auth.uid();
+  if v_role <> 'host' then raise exception 'Only the Host can remove a franchise owner'; end if;
+  select role, franchise into v_role, v_franchise
+    from public.auction_profiles where user_id = p_user_id for update;
+  if v_role is null then raise exception 'Owner account not found'; end if;
+  if v_role = 'host' then raise exception 'The Host cannot be removed from a franchise'; end if;
+  if v_franchise is null then raise exception 'This account has no selected franchise'; end if;
+  update public.auction_profiles set franchise = null, role = 'player' where user_id = p_user_id;
+  return jsonb_build_object('user_id',p_user_id,'franchise',v_franchise,'role','player');
+end;
+$;
+revoke all on function public.remove_franchise_owner(uuid) from public;
+grant execute on function public.remove_franchise_owner(uuid) to authenticated;
 
 -- Public franchise occupancy lookup for host and signed-in participants.
 create or replace function public.get_franchise_owners()
