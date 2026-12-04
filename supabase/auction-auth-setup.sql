@@ -21,7 +21,7 @@ drop policy if exists "Users cannot directly edit profiles" on public.auction_pr
 
 create or replace function public.create_auction_profile()
 returns trigger language plpgsql security definer set search_path = public
-as $$
+as $$$
 begin
   insert into public.auction_profiles(user_id, role)
   values (new.id, 'player')
@@ -49,7 +49,7 @@ where p.user_id = u.id
 
 create or replace function public.claim_franchise(p_franchise text)
 returns jsonb language plpgsql security definer set search_path = public
-as $$
+as $$$
 declare
   v_role text;
   v_franchise text;
@@ -103,7 +103,7 @@ revoke insert, update, delete on public.auction_room_state from anon, authentica
 
 create or replace function public.sync_auction_room_state(p_state jsonb)
 returns jsonb language plpgsql security definer set search_path = public
-as $$
+as $$$
 declare
   v_uid uuid := auth.uid();
   v_role text;
@@ -208,7 +208,7 @@ grant execute on function public.sync_auction_room_state(jsonb) to authenticated
 -- Host-only action to release a franchise claim held by another owner.
 create or replace function public.remove_franchise_owner(p_user_id uuid)
 returns jsonb language plpgsql security definer set search_path = public
-as $
+as $$
 declare
   v_role text;
   v_franchise text;
@@ -223,7 +223,7 @@ begin
   update public.auction_profiles set franchise = null, role = 'player' where user_id = p_user_id;
   return jsonb_build_object('user_id',p_user_id,'franchise',v_franchise,'role','player');
 end;
-$;
+$$;
 revoke all on function public.remove_franchise_owner(uuid) from public;
 grant execute on function public.remove_franchise_owner(uuid) to authenticated;
 
@@ -232,7 +232,7 @@ drop function if exists public.get_franchise_owners();
 create or replace function public.get_franchise_owners()
 returns table(franchise text, owner_name text, user_id uuid, role text)
 language sql security definer set search_path = public
-as $
+as $$
   select ap.franchise,
          coalesce(nullif(u.raw_user_meta_data->>'display_name',''), nullif(u.raw_user_meta_data->>'name',''), u.email, 'Owner') as owner_name,
          ap.user_id,
@@ -241,7 +241,7 @@ as $
   join auth.users u on u.id = ap.user_id
   where ap.role in ('owner','host') and ap.franchise is not null
   order by ap.franchise;
-$;
+$$;
 revoke all on function public.get_franchise_owners() from public;
 grant execute on function public.get_franchise_owners() to authenticated;
 
@@ -274,7 +274,7 @@ where room_id = 'main'
 -- and atomically restore shared auction room to its initial state.
 create or replace function public.reset_auction_room()
 returns jsonb language plpgsql security definer set search_path = public
-as $$
+as $$$
 declare
   v_role text;
   v_state jsonb;
