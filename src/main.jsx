@@ -375,6 +375,19 @@ function App() {
     setSyncMessage("New auction reset; waiting for Host to start");
   }
 
+  function skipCurrentPlayer() {
+    if (profile?.role !== "host" || !auctionStarted || !currentPlayer || lotResult) return;
+    const confirmed = window.confirm(`Skip ${currentPlayer.player_name} and add them to the Unsold Players list?`);
+    if (!confirmed) return;
+    // Mark this index resolved so timer-expiry settlement cannot override the skip.
+    resolvedPlayerIndex.current = currentPlayerIndex;
+    setUnsoldPlayers((previous) => previous.some((player) => player.playerId === currentPlayer.id)
+      ? previous
+      : [...previous, { playerId: currentPlayer.id, playerName: currentPlayer.player_name, country: currentPlayer.country, reservePriceLakh: currentPlayer.reserve_price_lakh }]);
+    setLotResult({ playerName: currentPlayer.player_name, status: "UNSOLD", playerIndex: currentPlayerIndex });
+    setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false, paused: false }));
+  }
+
   function toggleAuctionPause() {
     if (profile?.role !== "host") return;
     if (bidTimer.running) {
@@ -645,7 +658,7 @@ function App() {
               <div className="bidTimerPanel">
                 <div className="bidTimerHeader"><span className="bidLabel">BIDDING TIMER</span><strong className={timerRemaining <= 10 ? "timerUrgent" : ""}>{String(Math.floor(timerRemaining / 60)).padStart(2, "0")}:{String(timerRemaining % 60).padStart(2, "0")}</strong><span className="timerState">{bidTimer.running ? (timerRemaining === 0 ? "TIME UP" : "RUNNING") : "PAUSED"}</span></div>
                 <div className="bidTimerControls">
-                  {profile.role === "host" && <><div className="timerPresetGroup" aria-label="Choose auction timer duration">{[5, 10, 15, 20].map((seconds) => <button key={seconds} type="button" className={Number(bidTimer.durationSeconds) === seconds ? "timerPreset active" : "timerPreset"} onClick={() => updateTimerDuration(seconds)} aria-pressed={Number(bidTimer.durationSeconds) === seconds}>{seconds}s</button>)}</div><button className="secondary" onClick={toggleAuctionPause} disabled={!auctionStarted || (!bidTimer.running && !bidTimer.paused)}>{bidTimer.paused ? "▶ Resume Auction" : "Ⅱ Pause Auction"}</button><button className="danger resetAuctionButton" onClick={resetAuction}>↻ New Auction / Reset</button></>}
+                  {profile.role === "host" && <><div className="timerPresetGroup" aria-label="Choose auction timer duration">{[5, 10, 15, 20].map((seconds) => <button key={seconds} type="button" className={Number(bidTimer.durationSeconds) === seconds ? "timerPreset active" : "timerPreset"} onClick={() => updateTimerDuration(seconds)} aria-pressed={Number(bidTimer.durationSeconds) === seconds}>{seconds}s</button>)}</div><button className="secondary" onClick={toggleAuctionPause} disabled={!auctionStarted || (!bidTimer.running && !bidTimer.paused)}>{bidTimer.paused ? "▶ Resume Auction" : "Ⅱ Pause Auction"}</button><button className="secondary" onClick={skipCurrentPlayer} disabled={!auctionStarted || !currentPlayer || Boolean(lotResult)}>⏭ Skip Player</button><button className="danger resetAuctionButton" onClick={resetAuction}>↻ New Auction / Reset</button></>}
                 </div>
                 <div className="auctionFootnote">{profile.role === "host" ? (auctionStarted ? "Timer runs for each player and resets after every valid bid. Expiry settles the lot automatically." : "Starting purse and squad values are preloaded. Choose a timer and press Start Auction.") : (auctionStarted ? "Countdown refreshes with every valid bid." : "Waiting for the Host to start the auction.")}</div>
               </div>
