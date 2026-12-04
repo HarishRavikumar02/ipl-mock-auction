@@ -223,7 +223,7 @@ function App() {
     setBidTimer((previous) => ({ ...previous, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true, paused: false }));
   }
 
-  function resetAuction() {
+  async function resetAuction() {
     if (profile?.role !== "host") return;
     const confirmed = window.confirm("Start a new auction? This clears all purchases, unsold players, bids and auction progress, and restores the original purse and slot values for every team. Team ownership selections will be kept.");
     if (!confirmed) return;
@@ -432,7 +432,33 @@ function App() {
           </section>
         )}
 
-        {session && (
+        {session && !auctionStarted && profile && (
+          <section className="panel teamSelectionLanding">
+            <div className="sectionHead"><div><p className="eyebrow">AUCTION LOBBY</p><h1>Select Your Franchise</h1><p className="muted">Choose an available team to participate as its owner. The Host may also spectate without claiming a team.</p></div><div className="pill">{franchiseOwners.length} / 10 CLAIMED</div></div>
+            <div className="selectionTeamGrid">
+              {TEAMS.map((team) => {
+                const owner = franchiseOwners.find((entry) => entry.franchise === team);
+                const available = !owner || owner.franchise === profile.franchise;
+                const setup = teamSetup[team] || INITIAL_TEAM_SETUP[team];
+                const selected = profile.franchise === team;
+                const teamPurchases = purchases.filter((purchase) => purchase.team === team);
+                const squadUsed = MAX_SQUAD_SIZE - Number(setup.squadSlots || 0) + teamPurchases.length;
+                const overseasUsed = MAX_OVERSEAS_SLOTS - Number(setup.osSlots || 0) + teamPurchases.filter((purchase) => !String(purchase.country || "").toLowerCase().includes("india")).length;
+                return <article key={team} className={selected ? "selectionTeamCard selected" : "selectionTeamCard"} style={{ "--team-color": TEAM_COLORS[team] }}>
+                  <div className="selectionTeamIdentity"><span className="teamBadge selectionLogo">{team}</span><div><h3>{team}</h3><small>{owner ? (selected ? "Your franchise" : "Selected by " + owner.owner_name) : "Available to claim"}</small></div><span className={owner ? "ownerBoardStatus selected" : "ownerBoardStatus"}>{owner ? "CLAIMED" : "OPEN"}</span></div>
+                  <div className="selectionTeamMetrics"><div><small>PURSE LEFT</small><strong>₹{Number(setup.purse).toFixed(2)} Cr</strong></div><div><small>SQUAD SLOTS</small><strong>{setup.squadSlots} / 25</strong></div><div><small>OVERSEAS SLOTS</small><strong>{setup.osSlots} / 8</strong></div></div>
+                  {available && <button className={selected ? "secondary" : "primary"} disabled={authBusy || selected} onClick={() => { setClaimTeam(team); if (claimTeam !== team) setClaimTeam(team); handleClaimTeam(); }}>{selected ? "Selected Team" : selected ? "Your Team" : "Select " + team}</button>}
+                </article>;
+              })}
+            </div>
+            <div className="selectionLobbyFooter">
+              <p>{profile.role === "host" ? (profile.franchise ? "You can participate as your selected franchise, or switch to spectating by leaving your team unclaimed." : "You are the Host and can spectate, or claim an available franchise to bid.") : (profile.franchise ? "Your franchise is selected. Waiting for the Host to start the auction." : "Choose an available franchise to join the auction as an owner.")}</p>
+              {profile.role === "host" && <button className="primary startAuctionButton" disabled={authBusy || !roomReady} onClick={() => { const grouped = []; for (const player of players) { const last = grouped[grouped.length - 1]; if (!last || last.set_code !== player.set_code) grouped.push({ set_code: player.set_code, players: [player] }); else last.players.push(player); } const shuffled = grouped.flatMap((group) => { const list = [...group.players]; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; }); setPlayerOrderIds(shuffled.map((player) => player.id)); setCurrentPlayerIndex(0); setCurrentBid(getOpeningBid(shuffled[0]?.reserve_price_lakh || 0)); setBidTeam(""); setLotResult(null); resolvedPlayerIndex.current = -1; setAuctionStarted(true); restartBidTimer(); }}>▶ Start Auction</button>}
+            </div>
+          </section>
+        )}
+
+        {session && auctionStarted && (
           <section className="franchiseOwnerBoard">
             <div className="ownerBoardHead"><div><p className="eyebrow">FRANCHISE SELECTION</p><h2>Team Owners</h2></div><span>{franchiseOwners.length} / 10 selected</span></div>
             <div className="ownerBoardGrid">
@@ -444,7 +470,7 @@ function App() {
           </section>
         )}
 
-        {session && (
+        {session && auctionStarted && (
         <nav className="mainNav">
           
           <button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><span>02</span> Live Auction</button>
@@ -452,7 +478,7 @@ function App() {
           <button className={activeTab === "unsold" ? "active" : ""} onClick={() => setActiveTab("unsold")}><span>04</span> Unsold Players</button>
         </nav>)}
 
-        {session && activeTab === "live" && profile && (
+        {session && auctionStarted && activeTab === "live" && profile && (
           <main>
             <section className="panel livePanel">
               <div className="sectionHead"><div><p className="eyebrow">LIVE PLAYER NOMINATION</p><h1>On the Auction Block</h1><p className="muted">Player {currentPlayerIndex + 1} of {players.length} · Set {currentPlayer.set_code}</p></div><div className="pill livePill"><span className="liveIndicator"></span> LIVE BIDDING</div></div>
@@ -463,7 +489,7 @@ function App() {
               <div className="bidTimerPanel">
                 <div className="bidTimerHeader"><span className="bidLabel">BIDDING TIMER</span><strong className={timerRemaining <= 10 ? "timerUrgent" : ""}>{String(Math.floor(timerRemaining / 60)).padStart(2, "0")}:{String(timerRemaining % 60).padStart(2, "0")}</strong><span className="timerState">{bidTimer.running ? (timerRemaining === 0 ? "TIME UP" : "RUNNING") : "PAUSED"}</span></div>
                 <div className="bidTimerControls">
-                  {profile.role === "host" && <><div className="timerPresetGroup" aria-label="Choose auction timer duration">{[5, 10, 15, 20].map((seconds) => <button key={seconds} type="button" className={Number(bidTimer.durationSeconds) === seconds ? "timerPreset active" : "timerPreset"} onClick={() => updateTimerDuration(seconds)} aria-pressed={Number(bidTimer.durationSeconds) === seconds}>{seconds}s</button>)}</div><button className="secondary" onClick={toggleAuctionPause} disabled={!auctionStarted || (!bidTimer.running && !bidTimer.paused)}>{bidTimer.paused ? "▶ Resume Auction" : "Ⅱ Pause Auction"}</button>{!auctionStarted && profile.franchise && <button className="primary startAuctionButton" onClick={() => { const grouped = []; for (const player of players) { const last = grouped[grouped.length - 1]; if (!last || last.set_code !== player.set_code) grouped.push({ set_code: player.set_code, players: [player] }); else last.players.push(player); } const shuffled = grouped.flatMap((group) => { const list = [...group.players]; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; }); setPlayerOrderIds(shuffled.map((player) => player.id)); setCurrentPlayerIndex(0); setCurrentBid(getOpeningBid(shuffled[0]?.reserve_price_lakh || 0)); setBidTeam(""); setLotResult(null); resolvedPlayerIndex.current = -1; setAuctionStarted(true); restartBidTimer(); }}>▶ Start Auction</button>}<button className="danger resetAuctionButton" onClick={resetAuction}>↻ New Auction / Reset</button></>}
+                  {profile.role === "host" && <><div className="timerPresetGroup" aria-label="Choose auction timer duration">{[5, 10, 15, 20].map((seconds) => <button key={seconds} type="button" className={Number(bidTimer.durationSeconds) === seconds ? "timerPreset active" : "timerPreset"} onClick={() => updateTimerDuration(seconds)} aria-pressed={Number(bidTimer.durationSeconds) === seconds}>{seconds}s</button>)}</div><button className="secondary" onClick={toggleAuctionPause} disabled={!auctionStarted || (!bidTimer.running && !bidTimer.paused)}>{bidTimer.paused ? "▶ Resume Auction" : "Ⅱ Pause Auction"}</button>{!auctionStarted && profile.franchise && }<button className="danger resetAuctionButton" onClick={resetAuction}>↻ New Auction / Reset</button></>}
                 </div>
                 <div className="auctionFootnote">{profile.role === "host" ? (auctionStarted ? "Timer runs for each player and resets after every valid bid. Expiry settles the lot automatically." : "Starting purse and squad values are preloaded. Choose a timer and press Start Auction.") : (auctionStarted ? "Countdown refreshes with every valid bid." : "Waiting for the Host to start the auction.")}</div>
               </div>
@@ -475,7 +501,7 @@ function App() {
           </main>
         )}
 
-        {session && activeTab === "unsold" && (
+        {session && auctionStarted && activeTab === "unsold" && (
           <main>
             <section className="panel">
               <div className="sectionHead"><div><p className="eyebrow">LOT RESULTS</p><h1>Unsold Players</h1><p className="muted">Players with no bids at timer expiry are listed here.</p></div><div className="pill">{unsoldPlayers.length} UNSOLD</div></div>
@@ -488,7 +514,7 @@ function App() {
           </main>
         )}
 
-        {session && activeTab === "teams" && (
+        {session && auctionStarted && activeTab === "teams" && (
           <main>
             <section className="panel">
               <div className="sectionHead"><div><p className="eyebrow">FRANCHISE DASHBOARD</p><h1>Team Overview</h1><p className="muted">Purse and roster usage for all ten franchises. Maximum squad size: 25, including up to 8 overseas players.</p></div><div className="pill">10 FRANCHISES</div></div>
