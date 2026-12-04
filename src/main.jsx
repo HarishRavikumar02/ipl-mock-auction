@@ -38,6 +38,7 @@ function App() {
   const resolvedPlayerIndex = useRef(-1);
   const [bidTimer, setBidTimer] = useState({ durationSeconds: 10, remainingSeconds: 10, deadlineMs: null, running: false, paused: false });
   const [auctionStarted, setAuctionStarted] = useState(false);
+  const [playerOrderIds, setPlayerOrderIds] = useState([]);
   const [timerNow, setTimerNow] = useState(Date.now());
   const [roomReady, setRoomReady] = useState(false);
   const [syncMessage, setSyncMessage] = useState("Connecting to shared auction room…");
@@ -92,6 +93,7 @@ function App() {
       if (Array.isArray(state.unsoldPlayers)) setUnsoldPlayers(state.unsoldPlayers);
       if (state.bidTimer) setBidTimer(state.bidTimer);
       if (typeof state.auctionStarted === "boolean") setAuctionStarted(state.auctionStarted);
+      if (Array.isArray(state.playerOrderIds)) setPlayerOrderIds(state.playerOrderIds);
     };
     async function loadRoom() {
       const { data, error } = await supabase.from("auction_room_state").select("state").eq("room_id", "main").maybeSingle();
@@ -112,7 +114,7 @@ function App() {
 
   useEffect(() => {
     if (!roomReady || !session || !profile || !["host", "owner"].includes(profile.role)) return;
-    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted };
+    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds };
     const stateJson = JSON.stringify(state);
     if (stateJson === lastSyncedJson.current) return;
     lastSyncedJson.current = stateJson;
@@ -136,9 +138,10 @@ function App() {
         }
       } else setSyncMessage("Shared auction room connected");
     });
-  }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted]);
+  }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds]);
 
-  const currentPlayer = players[currentPlayerIndex];
+  const auctionPlayers = playerOrderIds.length === players.length ? playerOrderIds.map((id) => players.find((player) => player.id === id)).filter(Boolean) : players;
+  const currentPlayer = auctionPlayers[currentPlayerIndex];
 
   useEffect(() => {
     const interval = window.setInterval(() => setTimerNow(Date.now()), 250);
@@ -203,16 +206,16 @@ function App() {
       setUnsoldPlayers((previous) => previous.some((player) => player.playerId === currentPlayer.id) ? previous : [...previous, { playerId: currentPlayer.id, playerName: currentPlayer.player_name, country: currentPlayer.country, reservePriceLakh: currentPlayer.reserve_price_lakh }]);
     }
     const nextIndex = currentPlayerIndex + 1;
-    if (nextIndex < players.length) {
+    if (nextIndex < auctionPlayers.length) {
       setCurrentPlayerIndex(nextIndex);
-      setCurrentBid(getOpeningBid(players[nextIndex].reserve_price_lakh));
+      setCurrentBid(getOpeningBid(auctionPlayers[nextIndex].reserve_price_lakh));
       setBidTeam("CSK");
       const seconds = Math.max(1, Number(bidTimer.durationSeconds || 30));
       setBidTimer({ durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true, paused: false });
     } else {
       setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false }));
     }
-  }, [profile, auctionStarted, bidTimer.running, timerRemaining, currentPlayerIndex, currentPlayer, currentBid, bidTeam, teamSetup, players]);
+  }, [profile, auctionStarted, bidTimer.running, timerRemaining, currentPlayerIndex, currentPlayer, currentBid, bidTeam, teamSetup, auctionPlayers]);
 
   async function handleAuth(mode) {
     setAuthBusy(true);
@@ -322,11 +325,11 @@ function App() {
 
   function handleNextPlayer() {
     // Explicit host skip: advance and immediately begin the next lot's countdown.
-    if (profile?.role !== "host" || currentPlayerIndex >= players.length - 1) return;
+    if (profile?.role !== "host" || currentPlayerIndex >= auctionPlayers.length - 1) return;
     resolvedPlayerIndex.current = currentPlayerIndex;
     const nextIndex = currentPlayerIndex + 1;
     setCurrentPlayerIndex(nextIndex);
-    setCurrentBid(getOpeningBid(players[nextIndex].reserve_price_lakh));
+    setCurrentBid(getOpeningBid(auctionPlayers[nextIndex].reserve_price_lakh));
     setBidTeam("CSK");
     const seconds = Math.max(1, Number(bidTimer.durationSeconds || 30));
     setBidTimer({ durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true });
@@ -400,7 +403,7 @@ function App() {
                 </table>
               </div>
               <div className="tableFooter"><span><span className="footerDot"></span> {syncMessage}</span><span>Setup changes sync to the shared auction room</span></div>
-              <div className="auctionButtons"><button className="primary" disabled={auctionStarted || TEAMS.some((team) => teamSetup[team].purse === "" || teamSetup[team].squadSlots === "" || teamSetup[team].osSlots === "" || Number(teamSetup[team].squadSlots) > 25 || Number(teamSetup[team].osSlots) > 8 || Number(teamSetup[team].squadSlots) < 0 || Number(teamSetup[team].osSlots) < 0)} onClick={() => { setAuctionStarted(true); restartBidTimer(); setActiveTab("live"); }}>▶ Start Auction</button></div>
+              <div className="auctionButtons"><button className="primary" disabled={auctionStarted || TEAMS.some((team) => teamSetup[team].purse === "" || teamSetup[team].squadSlots === "" || teamSetup[team].osSlots === "" || Number(teamSetup[team].squadSlots) > 25 || Number(teamSetup[team].osSlots) > 8 || Number(teamSetup[team].squadSlots) < 0 || Number(teamSetup[team].osSlots) < 0)} onClick={() => { const grouped = []; for (const player of players) { const last = grouped[grouped.length - 1]; if (!last || last.set_code !== player.set_code) grouped.push({ set_code: player.set_code, players: [player] }); else last.players.push(player); } const shuffled = grouped.flatMap((group) => { const list = [...group.players]; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; }); setPlayerOrderIds(shuffled.map((player) => player.id)); setCurrentPlayerIndex(0); setCurrentBid(getOpeningBid(shuffled[0]?.reserve_price_lakh || 0)); setAuctionStarted(true); restartBidTimer(); setActiveTab("live"); }}>▶ Start Auction</button></div>
             </section>
           </main>
         )}
