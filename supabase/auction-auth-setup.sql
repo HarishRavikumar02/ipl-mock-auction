@@ -142,12 +142,20 @@ begin
     raise exception 'You may only bid for your claimed franchise (%).', v_franchise;
   end if;
 
-  v_increment := case when v_current_bid < 200 then 10
-                      when v_current_bid < 1000 then 20
-                      else 25 end;
-  v_expected_next := v_current_bid + v_increment;
+  -- Reject self-raising and accept the base price for the first bid.
+  if coalesce(v_current->>'bidTeam', '') = v_franchise then
+    raise exception 'Your franchise is already leading. Wait for another franchise to bid.';
+  end if;
+  if coalesce(v_current->>'bidTeam', '') = '' then
+    v_expected_next := v_current_bid;
+  else
+    v_increment := case when v_current_bid < 200 then 10
+                        when v_current_bid < 1000 then 20
+                        else 25 end;
+    v_expected_next := v_current_bid + v_increment;
+  end if;
   if v_proposed_bid is distinct from v_expected_next then
-    raise exception 'Another owner placed a bid first. Refresh the auction and try again.';
+    raise exception 'Bid is stale: the current price changed. Refresh and try again.';
   end if;
 
   v_team_setup := v_current->'teamSetup'->v_franchise;
@@ -189,3 +197,19 @@ $$;
 
 revoke all on function public.sync_auction_room_state(jsonb) from public;
 grant execute on function public.sync_auction_room_state(jsonb) to authenticated;
+
+
+-- Public franchise occupancy lookup for host and signed-in participants.
+create or replace function public.get_franchise_owners()
+returns table(franchise text, owner_name text)
+language sql security definer set search_path = public
+as $$
+  select ap.franchise,
+         coalesce(nullif(u.raw_user_meta_data->>'display_name',''), nullif(u.raw_user_meta_data->>'name',''), u.email, 'Owner') as owner_name
+  from public.auction_profiles ap
+  join auth.users u on u.id = ap.user_id
+  where ap.role = 'owner' and ap.franchise is not null
+  order by ap.franchise;
+$$;
+revoke all on function public.get_franchise_owners() from public;
+grant execute on function public.get_franchise_owners() to authenticated;
