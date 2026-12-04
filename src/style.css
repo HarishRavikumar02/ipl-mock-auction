@@ -187,3 +187,15 @@ footer b{color:#f5c400;margin:0 5px}
 .guestSignIn input{width:100%;min-width:0;padding:12px 13px;border:1px solid #31445f;border-radius:10px;background:#0b1422;color:#edf4ff;font:inherit;outline:none}
 .guestSignIn input:focus{border-color:#6c9fff;box-shadow:0 0 0 3px #3b82f622}
 @media(max-width:560px){.guestSignIn{align-items:stretch;flex-direction:column}.guestSignIn button{width:100%}}
+
+
+/* In-auction SOLD / UNSOLD announcement */
+.lotResultBanner{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin:18px 0;padding:20px 18px;text-align:center;border-radius:14px;border:1px solid #3a4c68;background:#111d30;animation:lotResultIn .22s ease-out}
+.lotResultBanner strong{font-size:clamp(24px,4vw,36px);font-weight:950;letter-spacing:2px}
+.lotResultBanner span{font-size:15px;font-weight:750;color:#eaf1ff}
+.lotResultBanner small{font-size:11px;color:#9aacc7}
+.lotResultBanner.lotSold{border-color:#237b56;background:linear-gradient(135deg,#102d25,#102033)}
+.lotResultBanner.lotSold strong{color:#58e0a0}
+.lotResultBanner.lotUnsold{border-color:#805c2c;background:linear-gradient(135deg,#302419,#171d2c)}
+.lotResultBanner.lotUnsold strong{color:#ffc66d}
+@keyframes lotResultIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
