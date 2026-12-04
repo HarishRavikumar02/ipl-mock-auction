@@ -43,6 +43,8 @@ function App() {
   const [roomReady, setRoomReady] = useState(false);
   const [syncMessage, setSyncMessage] = useState("Connecting to shared auction room…");
   const lastSyncedJson = useRef("");
+  const ownerBidRequestCount = useRef(0);
+  const ownerBidRequestHandled = useRef(0);
   const hostRefreshResetDone = useRef(false);
 
   useEffect(() => {
@@ -115,9 +117,14 @@ function App() {
 
   useEffect(() => {
     if (!roomReady || !session || !profile || !["host", "owner"].includes(profile.role)) return;
+    // Hosts publish room state normally. Owners may only call the RPC for an explicit bid action.
+    if (profile.role === "owner") {
+      if (ownerBidRequestHandled.current >= ownerBidRequestCount.current) return;
+      ownerBidRequestHandled.current = ownerBidRequestCount.current;
+    }
     const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds };
     const stateJson = JSON.stringify(state);
-    if (stateJson === lastSyncedJson.current) return;
+    if (profile.role === "host" && stateJson === lastSyncedJson.current) return;
     lastSyncedJson.current = stateJson;
     supabase.rpc("sync_auction_room_state", { p_state: state }).then(async ({ data, error }) => {
       if (error) {
@@ -137,7 +144,13 @@ function App() {
             if (fresh.bidTimer) setBidTimer(fresh.bidTimer);
           }
         }
-      } else setSyncMessage("Shared auction room connected");
+      } else {
+        if (profile.role === "owner" && data) {
+          if (Number.isFinite(data.currentBid)) setCurrentBid(data.currentBid);
+          if (data.bidTeam && TEAMS.includes(data.bidTeam)) setBidTeam(data.bidTeam);
+        }
+        setSyncMessage("Shared auction room connected");
+      }
     });
   }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds]);
 
@@ -316,6 +329,7 @@ function App() {
     }
     setBidTeam(team);
     setCurrentBid((previousBid) => getNextBid(previousBid));
+    ownerBidRequestCount.current += 1;
     restartBidTimer();
   }
 
