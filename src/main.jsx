@@ -184,8 +184,32 @@ function App() {
 
   useEffect(() => {
     let active = true;
-    const applyRoom = (state) => {
+    let lastRemoteAudioState = null;
+    const applyRoom = (state, emitSounds = false) => {
       if (!active || !state || !Object.keys(state).length) return;
+      if (emitSounds && profileRef.current?.role === "owner") {
+        const previous = lastRemoteAudioState;
+        if (previous && state.currentPlayerIndex === previous.currentPlayerIndex
+            && state.bidTeam && state.bidTeam !== previous.bidTeam
+            && state.bidTeam !== profileRef.current?.franchise) {
+          playBidSound();
+        }
+        const previousResultKey = previous?.lotResult
+          ? previous.lotResult.status + ":" + previous.lotResult.playerIndex
+          : null;
+        const nextResultKey = state.lotResult
+          ? state.lotResult.status + ":" + state.lotResult.playerIndex
+          : null;
+        if (nextResultKey && nextResultKey !== previousResultKey) {
+          if (state.lotResult.status === "SOLD") playSoldCelebration();
+          else if (state.lotResult.status === "UNSOLD") playUnsoldHorn();
+        }
+      }
+      lastRemoteAudioState = {
+        currentPlayerIndex: state.currentPlayerIndex,
+        bidTeam: state.bidTeam,
+        lotResult: state.lotResult || null
+      };
       if (state.teamSetup) setTeamSetup(state.teamSetup);
       if (Number.isInteger(state.currentPlayerIndex)) setCurrentPlayerIndex(state.currentPlayerIndex);
       if (Number.isFinite(state.currentBid)) setCurrentBid(state.currentBid);
@@ -221,7 +245,7 @@ function App() {
             setBidTeam(sharedState.bidTeam);
             if (sharedState.bidTimer) setBidTimer(sharedState.bidTimer);
           }
-        } else applyRoom(sharedState);
+        } else applyRoom(sharedState, true);
         setSyncMessage("Live updates connected");
       })
       .subscribe((status) => { if (status === "SUBSCRIBED") setSyncMessage("Live updates connected"); });
