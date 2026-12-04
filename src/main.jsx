@@ -64,6 +64,7 @@ function App() {
   currentAuctionRef.current = { currentPlayerIndex, currentBid, bidTeam };
   const audioContextRef = useRef(null);
   const lastTickSecondRef = useRef(null);
+  const lastResolvedSoundRef = useRef(null);
 
   function playAuctionTone(frequency, duration = 0.09, type = "square", volume = 0.045) {
     try {
@@ -85,15 +86,48 @@ function App() {
     } catch (soundError) { /* Audio is optional; bidding must remain usable. */ }
   }
 
+  function unlockAuctionAudio() {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioContextRef.current) audioContextRef.current = new AudioContextClass();
+      if (audioContextRef.current.state === "suspended") audioContextRef.current.resume();
+    } catch (soundError) { /* Audio is optional. */ }
+  }
+
   function playBidSound() {
-    playAuctionTone(880, 0.07, "sine", 0.055);
-    window.setTimeout(() => playAuctionTone(1175, 0.1, "sine", 0.045), 65);
+    unlockAuctionAudio();
+    playAuctionTone(880, 0.10, "sine", 0.075);
+    window.setTimeout(() => playAuctionTone(1175, 0.14, "sine", 0.065), 90);
   }
 
   function playBombTick() {
-    playAuctionTone(155, 0.13, "square", 0.055);
-    window.setTimeout(() => playAuctionTone(95, 0.08, "triangle", 0.035), 55);
+    unlockAuctionAudio();
+    playAuctionTone(185, 0.16, "square", 0.075);
+    window.setTimeout(() => playAuctionTone(105, 0.11, "triangle", 0.055), 70);
   }
+
+  function playSoldCelebration() {
+    unlockAuctionAudio();
+    playAuctionTone(523, 0.18, "triangle", 0.075);
+    window.setTimeout(() => playAuctionTone(659, 0.18, "triangle", 0.075), 130);
+    window.setTimeout(() => playAuctionTone(784, 0.28, "triangle", 0.08), 260);
+    window.setTimeout(() => playAuctionTone(1047, 0.36, "sine", 0.07), 390);
+  }
+
+  function playUnsoldHorn() {
+    unlockAuctionAudio();
+    playAuctionTone(220, 0.42, "sawtooth", 0.09);
+    window.setTimeout(() => playAuctionTone(165, 0.48, "sawtooth", 0.085), 360);
+    window.setTimeout(() => playAuctionTone(130, 0.58, "square", 0.075), 760);
+  }
+
+  useEffect(() => {
+    const unlock = () => unlockAuctionAudio();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => { window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -332,6 +366,11 @@ function App() {
     } else {
       setUnsoldPlayers((previous) => previous.some((player) => player.playerId === currentPlayer.id) ? previous : [...previous, { playerId: currentPlayer.id, playerName: currentPlayer.player_name, country: currentPlayer.country, reservePriceLakh: currentPlayer.reserve_price_lakh }]);
     }
+    const resultSoundKey = currentPlayer.id || currentPlayerIndex;
+    if (lastResolvedSoundRef.current !== resultSoundKey) {
+      lastResolvedSoundRef.current = resultSoundKey;
+      if (hasBid) playSoldCelebration(); else playUnsoldHorn();
+    }
     setLotResult(hasBid
       ? { playerName: currentPlayer.player_name, status: "SOLD", team: bidTeam, amountLakh: currentBid, playerIndex: currentPlayerIndex }
       : { playerName: currentPlayer.player_name, status: "UNSOLD", playerIndex: currentPlayerIndex });
@@ -401,7 +440,14 @@ function App() {
     const { data, error } = await supabase.rpc("claim_franchise", { p_franchise: selectedTeam });
     setAuthBusy(false);
     if (error) setAuthMessage(error.message);
-    else { setProfile(data); setActiveTab("live"); setAuthMessage("Franchise claimed: " + selectedTeam); }
+    else {
+      setProfile(data);
+      setClaimTeam(data?.franchise || "CSK");
+      setActiveTab("live");
+      setAuthMessage(selectedTeam ? ("Franchise claimed: " + selectedTeam) : "Team released. You are now spectating.");
+      const { data: owners } = await supabase.rpc("get_franchise_owners");
+      if (owners) setFranchiseOwners(owners);
+    }
   }
 
   async function removeFranchiseOwner(userId, team) {
@@ -493,10 +539,12 @@ function App() {
           </section>
         ) : auctionStarted ? (
           <section className="authBar"><span>Signed in as <strong>{session.user.user_metadata?.display_name || session.user.email || "Guest"}</strong> · Role: <strong>{profile?.role || "player"}</strong>{profile?.franchise ? " · Franchise: " + profile.franchise : ""}</span><button className="secondary" onClick={handleSignOut}>Sign Out</button>
-            {profile && <div className="claimFranchise"><label>{profile.franchise ? "Switch franchise" : "Choose your franchise"}<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => { const occupied = franchiseOwners.find((entry) => entry.franchise === team); return <option key={team} value={team} disabled={Boolean(occupied && occupied.franchise !== profile?.franchise)}>{team}{occupied ? " — Picked by " + occupied.owner_name : " — Available"}{team === profile.franchise ? " — Your team" : ""}</option>; })}</select></label><button className="primary" disabled={authBusy || claimTeam === profile.franchise} onClick={handleClaimTeam}>{profile.franchise ? "Switch Team" : "Claim Franchise"}</button></div>}
+            {profile && <div className="claimFranchise"><label>{profile.franchise ? "Switch franchise" : "Choose your franchise"}<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => { const occupied = franchiseOwners.find((entry) => entry.franchise === team); return <option key={team} value={team} disabled={Boolean(occupied && occupied.franchise !== profile?.franchise)}>{team}{occupied ? " — Picked by " + occupied.owner_name : " — Available"}{team === profile.franchise ? " — Your team" : ""}</option>; })}</select></label><button className="primary" disabled={authBusy || claimTeam === profile.franchise} onClick={() => handleClaimTeam(claimTeam)}>{profile.franchise ? "Switch Team" : "Claim Franchise"}</button>{profile.franchise && <button className="danger" disabled={authBusy} onClick={() => handleClaimTeam(null)}>Deselect Team / Spectate</button>}</div>}
             {authMessage && <span className="authMessage">{authMessage}</span>}
           </section>
         ) : null}
+
+        {session && profile?.role === "host" && franchiseOwners.some((entry) => entry.role === "owner" && entry.franchise) && <section className="panel hostOwnerTools"><div className="sectionHead"><div><p className="eyebrow">HOST CONTROLS</p><h2>Remove Owners from Teams</h2><p className="muted">Release a selected franchise owner so that team becomes available again.</p></div></div><div className="hostOwnerToolsList">{franchiseOwners.filter((entry) => entry.role === "owner" && entry.franchise).map((entry) => <div className="hostOwnerToolRow" key={entry.user_id}><strong>{entry.franchise}</strong><span>{entry.owner_name}</span><button className="danger" disabled={authBusy} onClick={() => removeFranchiseOwner(entry.user_id, entry.franchise)}>Remove Owner</button></div>)}</div></section>}
 
         {session && !auctionStarted && profile && (
           <section className="panel teamSelectionLanding">
