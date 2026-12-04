@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, StrictMode } from "react";
+import React, { useEffect, useState, useRef, useMemo, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase } from "./supabase";
 import { getNextBid, formatBid, getOpeningBid } from "./bidding";
@@ -160,7 +160,7 @@ function App() {
     });
   }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds, lotResult]);
 
-  const auctionPlayers = playerOrderIds.length === players.length ? playerOrderIds.map((id) => players.find((player) => player.id === id)).filter(Boolean) : players;
+  const auctionPlayers = useMemo(() => playerOrderIds.length === players.length ? playerOrderIds.map((id) => players.find((player) => player.id === id)).filter(Boolean) : players, [playerOrderIds, players]);
   // A fresh page load by the Host resets the room to pre-auction setup. Owners only read the room state.
   useEffect(() => {
     if (!roomReady || profile?.role !== "host" || !players.length || hostRefreshResetDone.current) return;
@@ -384,8 +384,9 @@ function App() {
     const nextIndex = currentPlayerIndex + 1;
     setCurrentPlayerIndex(nextIndex);
     setCurrentBid(getOpeningBid(auctionPlayers[nextIndex].reserve_price_lakh));
-    setBidTeam("CSK");
-    const seconds = Math.max(1, Number(bidTimer.durationSeconds || 30));
+    setBidTeam("");
+    setLotResult(null);
+    const seconds = Math.max(1, Number(bidTimer.durationSeconds || 10));
     setBidTimer({ durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true });
   }
 
@@ -479,7 +480,7 @@ function App() {
               </div>
               <div className="bidBox"><div className="bidLabel">{bidTeam ? "CURRENT BID" : "BASE PRICE / OPENING BID"}</div><div className="amount">{formatBid(currentBid)}</div>{bidTeam ? <><div className="bidBy">Leading franchise</div><div className="bidTeamSelect" style={{ "--team-color": TEAM_COLORS[bidTeam] }}><span className="teamBadge">{bidTeam}</span><span className="leadingFranchise">{bidTeam}</span></div></> : <div className="bidBy">No bids yet</div>}</div>
               {lotResult && <div className={lotResult.status === "SOLD" ? "lotResultBanner lotSold" : "lotResultBanner lotUnsold"}><strong>{lotResult.status === "SOLD" ? "SOLD!" : "UNSOLD"}</strong><span>{lotResult.playerName}{lotResult.status === "SOLD" ? " — " + lotResult.team + " wins at " + formatBid(lotResult.amountLakh) : " — no bids received"}</span><small>Next player in 3 seconds…</small></div>}
-              <div className="auctionButtons">{(profile.role === "owner" || (profile.role !== "host" && Boolean(profile.franchise))) && <button className="primary bidButton" onClick={handleNextBid} disabled={!auctionStarted || !canTeamBid(profile.franchise) || !bidTimer.running}>＋ Place Bid · {profile.franchise}</button>}{profile.role === "host" && <button className="secondary" onClick={handleNextPlayer} disabled={!auctionStarted || currentPlayerIndex >= auctionPlayers.length - 1}>Skip / Next Player →</button>}</div>
+              <div className="auctionButtons">{(profile.role !== "host" && Boolean(profile.franchise)) && <button className="primary bidButton" onClick={handleNextBid} disabled={!auctionStarted || !canTeamBid(profile.franchise) || !bidTimer.running || Boolean(lotResult)}>＋ Place Bid · {profile.franchise}</button>}{profile.role === "host" && <button className="secondary" onClick={handleNextPlayer} disabled={!auctionStarted || currentPlayerIndex >= auctionPlayers.length - 1}>Skip / Next Player →</button>}</div>
               <div className="auctionFootnote">{!canTeamBid(profile.role === "owner" ? profile.franchise : bidTeam) ? (profile.role === "owner" ? profile.franchise : bidTeam) + " is ineligible to bid for this player: squad capacity is full, overseas limit is full for an overseas player, or setup is incomplete." : syncMessage + ". The highest bidder wins automatically when the timer expires."}</div>
             </section>
           </main>
