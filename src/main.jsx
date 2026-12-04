@@ -377,8 +377,6 @@ function App() {
 
   function skipCurrentPlayer() {
     if (profile?.role !== "host" || !auctionStarted || !currentPlayer || lotResult) return;
-    const confirmed = window.confirm(`Skip ${currentPlayer.player_name} and add them to the Unsold Players list?`);
-    if (!confirmed) return;
     // Mark this index resolved so timer-expiry settlement cannot override the skip.
     resolvedPlayerIndex.current = currentPlayerIndex;
     setUnsoldPlayers((previous) => previous.some((player) => player.playerId === currentPlayer.id)
