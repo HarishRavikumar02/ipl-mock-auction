@@ -54,6 +54,7 @@ function App() {
   const [timerNow, setTimerNow] = useState(Date.now());
   const [roomReady, setRoomReady] = useState(false);
   const [syncMessage, setSyncMessage] = useState("Connecting to shared auction room…");
+  const [audioEnabled, setAudioEnabled] = useState(false);
   const lastSyncedJson = useRef("");
   const ownerBidRequestCount = useRef(0);
   const ownerBidRequestHandled = useRef(0);
@@ -72,18 +73,34 @@ function App() {
       if (!AudioContextClass) return;
       if (!audioContextRef.current) audioContextRef.current = new AudioContextClass();
       const context = audioContextRef.current;
-      if (context.state === "suspended") context.resume();
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(frequency, context.currentTime);
-      gain.gain.setValueAtTime(volume, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + duration);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + duration);
+      const startTone = () => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(frequency, context.currentTime);
+        gain.gain.setValueAtTime(volume, context.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + duration);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start();
+        oscillator.stop(context.currentTime + duration);
+      };
+      if (context.state === "suspended") context.resume().then(startTone).catch(() => {});
+      else startTone();
     } catch (soundError) { /* Audio is optional; bidding must remain usable. */ }
+  }
+
+  async function enableAudioFromUserGesture() {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) { setAuthMessage("This browser does not support auction audio."); return; }
+      if (!audioContextRef.current) audioContextRef.current = new AudioContextClass();
+      await audioContextRef.current.resume();
+      setAudioEnabled(audioContextRef.current.state === "running");
+      playAuctionTone(880, 0.22, "sine", 0.09);
+    } catch (soundError) {
+      setAuthMessage("Could not enable sound. Check your browser/device audio settings.");
+    }
   }
 
   function unlockAuctionAudio() {
@@ -635,6 +652,7 @@ function App() {
               <div className="bidBox"><div className="bidLabel">{bidTeam ? "CURRENT BID" : "BASE PRICE / OPENING BID"}</div><div className="amount">{formatBid(currentBid)}</div>{bidTeam ? <><div className="bidBy">Leading franchise</div><div className="bidTeamSelect" style={{ "--team-color": TEAM_COLORS[bidTeam] }}><span className="teamBadge">{bidTeam}</span><span className="leadingFranchise">{bidTeam}</span></div></> : <div className="bidBy">No bids yet</div>}</div>
               {lotResult && <div className={lotResult.status === "SOLD" ? "lotResultBanner lotSold" : "lotResultBanner lotUnsold"}><strong>{lotResult.status === "SOLD" ? "SOLD!" : "UNSOLD"}</strong><span>{lotResult.playerName}{lotResult.status === "SOLD" ? " — " + lotResult.team + " wins at " + formatBid(lotResult.amountLakh) : " — no bids received"}</span><small>Next player in 3 seconds…</small></div>}
               <div className="auctionButtons">{Boolean(profile.franchise) && <button className="primary bidButton" onClick={handleNextBid} disabled={!auctionStarted || !canTeamBid(profile.franchise) || !bidTimer.running || Boolean(lotResult)}>＋ Place Bid · {profile.franchise}</button>}</div>
+              {profile.role !== "host" && <div className="auctionButtons"><button type="button" className={audioEnabled ? "secondary" : "primary"} onClick={enableAudioFromUserGesture}>{audioEnabled ? "✓ Sound Enabled · Test Sound" : "🔊 Enable Auction Sound"}</button></div>}
               <div className="auctionFootnote">{syncMessage}</div>
             </section>
           </main>
