@@ -187,7 +187,7 @@ function App() {
     let lastRemoteAudioState = null;
     const applyRoom = (state, emitSounds = false) => {
       if (!active || !state || !Object.keys(state).length) return;
-      if (emitSounds && profileRef.current?.role === "owner") {
+      if (emitSounds && profileRef.current?.role !== "host") {
         const previous = lastRemoteAudioState;
         if (previous && state.currentPlayerIndex === previous.currentPlayerIndex
             && state.bidTeam && state.bidTeam !== previous.bidTeam
