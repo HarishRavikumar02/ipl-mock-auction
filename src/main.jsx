@@ -425,12 +425,12 @@ function App() {
             <div className="guestSignIn"><label>Guest display name<input type="text" maxLength="32" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Enter the name you want others to see" /></label><button className="secondary" disabled={authBusy || !guestName.trim()} onClick={handleGuestSignIn}>Join as Guest</button></div>
             {authMessage && <p className="authMessage">{authMessage}</p>}
           </section>
-        ) : (
+        ) : auctionStarted ? (
           <section className="authBar"><span>Signed in as <strong>{session.user.user_metadata?.display_name || session.user.email || "Guest"}</strong> · Role: <strong>{profile?.role || "player"}</strong>{profile?.franchise ? " · Franchise: " + profile.franchise : ""}</span><button className="secondary" onClick={handleSignOut}>Sign Out</button>
             {profile && <div className="claimFranchise"><label>{profile.franchise ? "Switch franchise" : "Choose your franchise"}<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => { const occupied = franchiseOwners.find((entry) => entry.franchise === team); return <option key={team} value={team} disabled={Boolean(occupied && occupied.franchise !== profile?.franchise)}>{team}{occupied ? " — Picked by " + occupied.owner_name : " — Available"}{team === profile.franchise ? " — Your team" : ""}</option>; })}</select></label><button className="primary" disabled={authBusy || claimTeam === profile.franchise} onClick={handleClaimTeam}>{profile.franchise ? "Switch Team" : "Claim Franchise"}</button></div>}
             {authMessage && <span className="authMessage">{authMessage}</span>}
           </section>
-        )}
+        ) : null}
 
         {session && !auctionStarted && profile && (
           <section className="panel teamSelectionLanding">
