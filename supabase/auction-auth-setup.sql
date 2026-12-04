@@ -42,7 +42,7 @@ on conflict (user_id) do nothing;
 
 -- Designate the requested existing Supabase account as auction host.
 update public.auction_profiles p
-set role = 'host', franchise = null
+set role = 'host'
 from auth.users u
 where p.user_id = u.id
   and lower(u.email) = lower('harishkumar.r.2002@gmail.com');
@@ -83,7 +83,7 @@ revoke all on function public.claim_franchise(text) from public;
 grant execute on function public.claim_franchise(text) to authenticated;
 
 -- Host designation: run manually after the host has signed up, replacing the email.
--- update public.auction_profiles p set role='host', franchise=null
+-- update public.auction_profiles p set role='host'
 -- from auth.users u where p.user_id=u.id and u.email='harishkumar.r.2002@gmail.com';
 
 
