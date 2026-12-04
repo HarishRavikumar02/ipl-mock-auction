@@ -343,13 +343,13 @@ function App() {
     else { setSession(null); setProfile(null); setAuthMessage("Signed out."); setActiveTab("live"); }
   }
 
-  async function handleClaimTeam() {
+  async function handleClaimTeam(selectedTeam = claimTeam) {
     setAuthBusy(true);
     setAuthMessage("");
-    const { data, error } = await supabase.rpc("claim_franchise", { p_franchise: claimTeam });
+    const { data, error } = await supabase.rpc("claim_franchise", { p_franchise: selectedTeam });
     setAuthBusy(false);
     if (error) setAuthMessage(error.message);
-    else { setProfile(data); setActiveTab("live"); setAuthMessage("Franchise claimed: " + claimTeam); }
+    else { setProfile(data); setActiveTab("live"); setAuthMessage("Franchise claimed: " + selectedTeam); }
   }
 
   async function handlePasswordReset() {
@@ -447,7 +447,7 @@ function App() {
                 return <article key={team} className={selected ? "selectionTeamCard selected" : "selectionTeamCard"} style={{ "--team-color": TEAM_COLORS[team] }}>
                   <div className="selectionTeamIdentity"><span className="teamBadge selectionLogo">{team}</span><div><h3>{team}</h3><small>{owner ? (selected ? "Your franchise" : "Selected by " + owner.owner_name) : "Available to claim"}</small></div><span className={owner ? "ownerBoardStatus selected" : "ownerBoardStatus"}>{owner ? "CLAIMED" : "OPEN"}</span></div>
                   <div className="selectionTeamMetrics"><div><small>PURSE LEFT</small><strong>₹{Number(setup.purse).toFixed(2)} Cr</strong></div><div><small>SQUAD SLOTS</small><strong>{setup.squadSlots} / 25</strong></div><div><small>OVERSEAS SLOTS</small><strong>{setup.osSlots} / 8</strong></div></div>
-                  {available && <button className={selected ? "secondary" : "primary"} disabled={authBusy || selected} onClick={() => { setClaimTeam(team); if (claimTeam !== team) setClaimTeam(team); handleClaimTeam(); }}>{selected ? "Selected Team" : selected ? "Your Team" : "Select " + team}</button>}
+                  {available && <button className={selected ? "secondary" : "primary"} disabled={authBusy || selected} onClick={() => { setClaimTeam(team); handleClaimTeam(team); }}>{selected ? "Selected Team" : selected ? "Your Team" : "Select " + team}</button>}
                 </article>;
               })}
             </div>
