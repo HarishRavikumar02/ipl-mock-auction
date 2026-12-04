@@ -60,6 +60,8 @@ function App() {
   const hostRefreshResetDone = useRef(false);
   const profileRef = useRef(profile);
   profileRef.current = profile;
+  const currentAuctionRef = useRef({ currentPlayerIndex, currentBid, bidTeam });
+  currentAuctionRef.current = { currentPlayerIndex, currentBid, bidTeam };
 
   useEffect(() => {
     let active = true;
@@ -139,8 +141,21 @@ function App() {
     loadRoom();
     const channel = supabase.channel("auction-room-main")
       .on("postgres_changes", { event: "*", schema: "public", table: "auction_room_state", filter: "room_id=eq.main" }, (payload) => {
-        // The Host is the authoritative editor; ignore room echoes that can overwrite setup input while typing.
-        if (profileRef.current?.role !== "host") applyRoom(payload.new?.state);
+        const sharedState = payload.new?.state;
+        if (profileRef.current?.role === "host") {
+          // Host keeps setup/progression authoritative, but must accept franchise-owner bids.
+          const latest = currentAuctionRef.current;
+          if (sharedState
+              && sharedState.currentPlayerIndex === latest.currentPlayerIndex
+              && typeof sharedState.bidTeam === "string"
+              && TEAMS.includes(sharedState.bidTeam)
+              && sharedState.bidTeam !== latest.bidTeam
+              && Number(sharedState.currentBid) >= Number(latest.currentBid)) {
+            setCurrentBid(Number(sharedState.currentBid));
+            setBidTeam(sharedState.bidTeam);
+            if (sharedState.bidTimer) setBidTimer(sharedState.bidTimer);
+          }
+        } else applyRoom(sharedState);
         setSyncMessage("Live updates connected");
       })
       .subscribe((status) => { if (status === "SUBSCRIBED") setSyncMessage("Live updates connected"); });
