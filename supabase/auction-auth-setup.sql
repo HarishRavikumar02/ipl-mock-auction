@@ -21,7 +21,7 @@ drop policy if exists "Users cannot directly edit profiles" on public.auction_pr
 
 create or replace function public.create_auction_profile()
 returns trigger language plpgsql security definer set search_path = public
-as $$$
+as $
 begin
   insert into public.auction_profiles(user_id, role)
   values (new.id, 'player')
@@ -49,7 +49,7 @@ where p.user_id = u.id
 
 create or replace function public.claim_franchise(p_franchise text)
 returns jsonb language plpgsql security definer set search_path = public
-as $$$
+as $
 declare
   v_role text;
   v_franchise text;
@@ -103,7 +103,7 @@ revoke insert, update, delete on public.auction_room_state from anon, authentica
 
 create or replace function public.sync_auction_room_state(p_state jsonb)
 returns jsonb language plpgsql security definer set search_path = public
-as $$$
+as $
 declare
   v_uid uuid := auth.uid();
   v_role text;
@@ -274,7 +274,7 @@ where room_id = 'main'
 -- and atomically restore shared auction room to its initial state.
 create or replace function public.reset_auction_room()
 returns jsonb language plpgsql security definer set search_path = public
-as $$$
+as $
 declare
   v_role text;
   v_state jsonb;
