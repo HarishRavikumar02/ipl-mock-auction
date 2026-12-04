@@ -246,3 +246,6 @@ footer b{color:#f5c400;margin:0 5px}
 .selectionLobbyFooter p{margin:0;color:#a5b6d0;font-size:12px;line-height:1.6}
 .selectionLobbyFooter .startAuctionButton{flex:0 0 auto}
 @media(max-width:650px){.selectionTeamGrid{grid-template-columns:1fr}.selectionTeamMetrics strong{font-size:13px}.selectionLobbyFooter{align-items:stretch;flex-direction:column}.selectionLobbyFooter .startAuctionButton{width:100%}}
+
+.ownerRemoveButton{margin-left:6px;padding:6px 9px;border-radius:7px;font-size:9px;font-weight:850;white-space:nowrap}
+.ownerBoardItem{flex-wrap:wrap}
