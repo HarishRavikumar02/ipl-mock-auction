@@ -175,8 +175,15 @@ begin
     raise exception 'Your franchise purse is insufficient for this bid';
   end if;
 
+  -- The frontend may shuffle players by playerOrderIds. Resolve the nominated player
+  -- from that shared order instead of assuming list_serial matches the live index.
   select country into v_player_country from public.players
-    order by list_serial asc offset ((v_current->>'currentPlayerIndex')::integer) limit 1;
+    where id::text = (v_current->'playerOrderIds'->>((v_current->>'currentPlayerIndex')::integer));
+  -- Fallback for legacy room state that has no shuffled player order.
+  if v_player_country is null then
+    select country into v_player_country from public.players
+      order by list_serial asc offset ((v_current->>'currentPlayerIndex')::integer) limit 1;
+  end if;
   v_is_overseas := position('india' in lower(coalesce(v_player_country,''))) = 0;
   select count(*) into v_squad_used from jsonb_array_elements(v_purchases) item
     where item->>'team' = v_franchise;
