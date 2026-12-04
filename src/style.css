@@ -249,3 +249,17 @@ footer b{color:#f5c400;margin:0 5px}
 
 .ownerRemoveButton{margin-left:6px;padding:6px 9px;border-radius:7px;font-size:9px;font-weight:850;white-space:nowrap}
 .ownerBoardItem{flex-wrap:wrap}
+
+
+/* Host owner-management panel and auction outcome celebration effects */
+.hostOwnerTools{margin:18px 0;border-color:#8b6b35}
+.hostOwnerToolsList{display:flex;flex-direction:column;gap:9px}
+.hostOwnerToolRow{display:grid;grid-template-columns:70px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;border:1px solid #2b3b52;border-radius:10px;background:#0d1727}
+.hostOwnerToolRow>strong{font-weight:900;color:#f5c400}
+.hostOwnerToolRow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#dbe6f6}
+.hostOwnerToolRow button{margin:0}
+.lotResultBanner.lotSold{animation:lotResultIn .22s ease-out, soldCelebrationPulse .9s ease-in-out 3}
+.lotResultBanner.lotUnsold{animation:lotResultIn .22s ease-out, unsoldDisappointedShake .55s ease-in-out 2}
+@keyframes soldCelebrationPulse{0%,100%{box-shadow:0 0 0 0 rgba(88,224,160,0)}50%{box-shadow:0 0 24px 5px rgba(88,224,160,.3);transform:scale(1.012)}}
+@keyframes unsoldDisappointedShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+@media(max-width:600px){.hostOwnerToolRow{grid-template-columns:48px minmax(0,1fr);}.hostOwnerToolRow button{grid-column:1/-1;width:100%}}
