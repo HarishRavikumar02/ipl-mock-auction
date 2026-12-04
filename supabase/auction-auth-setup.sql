@@ -192,7 +192,8 @@ begin
   update public.auction_room_state
     set state = v_current || jsonb_build_object(
       'currentBid', v_proposed_bid,
-      'bidTeam', v_franchise
+      'bidTeam', v_franchise,
+      'bidTimer', p_state->'bidTimer'
     ), updated_at = now()
     where room_id = 'main';
   return (select state from public.auction_room_state where room_id = 'main');
