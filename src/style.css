@@ -216,3 +216,11 @@ footer b{color:#f5c400;margin:0 5px}
 .ownerBoardStatus.selected{color:#65e5a5}
 @media(max-width:900px){.ownerBoardGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.franchiseOwnerBoard{width:calc(100% - 20px);padding:14px}}
 @media(max-width:420px){.ownerBoardGrid{grid-template-columns:1fr}}
+
+
+/* Host-only auction timer presets */
+.timerPresetGroup{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.timerPreset{min-width:58px;padding:10px 14px;border-radius:10px;background:#101a2b;border:1px solid #354762;color:#aebed6;font-weight:850}
+.timerPreset.active{background:linear-gradient(135deg,#f5c400,#eaa32b);border-color:#f5c400;color:#101725;box-shadow:0 5px 16px #f5c40022}
+.startAuctionButton{white-space:nowrap}
+@media(max-width:560px){.timerPresetGroup{width:100%;justify-content:space-between}.timerPreset{flex:1}.startAuctionButton{width:100%}}
