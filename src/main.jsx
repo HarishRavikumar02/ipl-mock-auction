@@ -17,7 +17,7 @@ const INITIAL_TEAM_SQUADS = {
     ["Sanju Samson", 1800], ["Ayush Mhatre", 30], ["Jos Buttler", 1000, true], ["Tim David", 200, true],
     ["Jamie Overton", 150, true], ["Prince Yadav", 30], ["Rinku Singh", 1000], ["Washington Sundar", 200],
     ["Karthik Tyagi", 30], ["Urvil Patel", 30], ["Harshit Rana", 400], ["Mukesh Choudhary", 30],
-    ["Digvesh Rathi", 30], ["Noor Ahmed", 1000, true], ["Liam Livingstone", 600, true], ["Anukul Roy", 30],
+    ["Digvesh Rathi", 30], ["Noor Ahmed", 1000, true], ["Liam Livingstone", 600, true], ["Anukul Roy", 40],
     ["Rahul Chahar", 520], ["Shreyas Gopal", 30], ["Ramakrishna Gosh", 30], ["Shardul Thakur", 200]
   ],
   GT: [
