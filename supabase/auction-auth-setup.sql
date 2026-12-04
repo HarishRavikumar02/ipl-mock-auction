@@ -228,17 +228,20 @@ revoke all on function public.remove_franchise_owner(uuid) from public;
 grant execute on function public.remove_franchise_owner(uuid) to authenticated;
 
 -- Public franchise occupancy lookup for host and signed-in participants.
+drop function if exists public.get_franchise_owners();
 create or replace function public.get_franchise_owners()
-returns table(franchise text, owner_name text)
+returns table(franchise text, owner_name text, user_id uuid, role text)
 language sql security definer set search_path = public
-as $$
+as $
   select ap.franchise,
-         coalesce(nullif(u.raw_user_meta_data->>'display_name',''), nullif(u.raw_user_meta_data->>'name',''), u.email, 'Owner') as owner_name
+         coalesce(nullif(u.raw_user_meta_data->>'display_name',''), nullif(u.raw_user_meta_data->>'name',''), u.email, 'Owner') as owner_name,
+         ap.user_id,
+         ap.role
   from public.auction_profiles ap
   join auth.users u on u.id = ap.user_id
   where ap.role in ('owner','host') and ap.franchise is not null
   order by ap.franchise;
-$$;
+$;
 revoke all on function public.get_franchise_owners() from public;
 grant execute on function public.get_franchise_owners() to authenticated;
 
