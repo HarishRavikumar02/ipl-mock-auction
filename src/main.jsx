@@ -12,9 +12,18 @@ const TEAM_COLORS = {
   DC: "#3b82f6", SRH: "#f97316", RR: "#ec4899", PBKS: "#e11d48",
   GT: "#14b8a6", LSG: "#800020"
 };
-const emptyTeamSetup = Object.fromEntries(
-  TEAMS.map((team) => [team, { purse: "", squadSlots: "", osSlots: "" }])
-);
+const INITIAL_TEAM_SETUP = {
+  CSK: { purse: "54.50", squadSlots: "5", osSlots: "3" },
+  MI: { purse: "38.15", squadSlots: "11", osSlots: "3" },
+  RCB: { purse: "20.25", squadSlots: "6", osSlots: "2" },
+  KKR: { purse: "50.45", squadSlots: "4", osSlots: "1" },
+  DC: { purse: "54.45", squadSlots: "8", osSlots: "3" },
+  SRH: { purse: "51.45", squadSlots: "9", osSlots: "3" },
+  RR: { purse: "27.05", squadSlots: "6", osSlots: "3" },
+  PBKS: { purse: "16.80", squadSlots: "6", osSlots: "3" },
+  GT: { purse: "19.40", squadSlots: "2", osSlots: "2" },
+  LSG: { purse: "47.50", squadSlots: "9", osSlots: "3" }
+};
 
 function App() {
   const [players, setPlayers] = useState([]);
@@ -32,8 +41,8 @@ function App() {
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
   const [currentBid, setCurrentBid] = useState(0);
   const [bidTeam, setBidTeam] = useState("");
-  const [activeTab, setActiveTab] = useState("setup");
-  const [teamSetup, setTeamSetup] = useState(emptyTeamSetup);
+  const [activeTab, setActiveTab] = useState("live");
+  const [teamSetup, setTeamSetup] = useState(INITIAL_TEAM_SETUP);
   const [purchases, setPurchases] = useState([]);
   const [unsoldPlayers, setUnsoldPlayers] = useState([]);
   const [lotResult, setLotResult] = useState(null);
@@ -178,22 +187,7 @@ function App() {
   }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds, lotResult]);
 
   const auctionPlayers = useMemo(() => playerOrderIds.length === players.length ? playerOrderIds.map((id) => players.find((player) => player.id === id)).filter(Boolean) : players, [playerOrderIds, players]);
-  // A fresh page load by the Host resets the room to pre-auction setup. Owners only read the room state.
-  useEffect(() => {
-    if (!roomReady || profile?.role !== "host" || !players.length || hostRefreshResetDone.current) return;
-    hostRefreshResetDone.current = true;
-    setTeamSetup(Object.fromEntries(TEAMS.map((team) => [team, { purse: "", squadSlots: "", osSlots: "" }])));
-    setCurrentPlayerIndex(0);
-    setCurrentBid(getOpeningBid(players[0].reserve_price_lakh));
-    setBidTeam("");
-    setPurchases([]);
-    setUnsoldPlayers([]);
-    setPlayerOrderIds([]);
-    setAuctionStarted(false);
-    setBidTimer({ durationSeconds: 10, remainingSeconds: 10, deadlineMs: null, running: false, paused: false });
-    setActiveTab("setup");
-    lastSyncedJson.current = "";
-  }, [roomReady, profile, players]);
+  // Keep auction state persistent when the Host refreshes.
 
   const currentPlayer = auctionPlayers[currentPlayerIndex];
 
@@ -352,7 +346,7 @@ function App() {
     const squadUsed = MAX_SQUAD_SIZE - Number(setup.squadSlots || 0) + teamPurchases.length;
     const isOverseas = !String(currentPlayer.country || "").toLowerCase().includes("india");
     const overseasUsed = MAX_OVERSEAS_SLOTS - Number(setup.osSlots || 0) + teamPurchases.filter((purchase) => !String(purchase.country || "").toLowerCase().includes("india")).length;
-    return squadUsed < MAX_SQUAD_SIZE && (!isOverseas || overseasUsed < MAX_OVERSEAS_SLOTS);
+    return Number(setup.purse) >= Number(currentBid) / 100 && squadUsed < MAX_SQUAD_SIZE && (!isOverseas || overseasUsed < MAX_OVERSEAS_SLOTS);
   }
 
   function handleNextBid() {
@@ -394,18 +388,7 @@ function App() {
     handleNextPlayer();
   }
 
-  function handleNextPlayer() {
-    // Explicit host skip: advance and immediately begin the next lot's countdown.
-    if (profile?.role !== "host" || currentPlayerIndex >= auctionPlayers.length - 1) return;
-    resolvedPlayerIndex.current = currentPlayerIndex;
-    const nextIndex = currentPlayerIndex + 1;
-    setCurrentPlayerIndex(nextIndex);
-    setCurrentBid(getOpeningBid(auctionPlayers[nextIndex].reserve_price_lakh));
-    setBidTeam("");
-    setLotResult(null);
-    const seconds = Math.max(1, Number(bidTimer.durationSeconds || 10));
-    setBidTimer({ durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true });
-  }
+
 
   if (loading) return <div className="app shell"><div className="loadingCard">Loading auction players…</div></div>;
   if (error) return <div className="app shell"><div className="errorCard"><h2>Error loading players</h2><p>{error}</p></div></div>;
@@ -433,7 +416,7 @@ function App() {
           </section>
         ) : (
           <section className="authBar"><span>Signed in as <strong>{session.user.user_metadata?.display_name || session.user.email || "Guest"}</strong> · Role: <strong>{profile?.role || "player"}</strong>{profile?.franchise ? " · Franchise: " + profile.franchise : ""}</span><button className="secondary" onClick={handleSignOut}>Sign Out</button>
-            {profile && profile.role !== "host" && !profile.franchise && <div className="claimFranchise"><label>Choose your franchise<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => { const occupied = franchiseOwners.find((entry) => entry.franchise === team); return <option key={team} value={team} disabled={Boolean(occupied && occupied.franchise !== profile?.franchise)}>{team}{occupied ? " — Picked by " + occupied.owner_name : " — Available"}</option>; })}</select></label><button className="primary" disabled={authBusy} onClick={handleClaimTeam}>Claim Franchise</button></div>}
+            {profile && !profile.franchise && <div className="claimFranchise"><label>Choose your franchise<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => { const occupied = franchiseOwners.find((entry) => entry.franchise === team); return <option key={team} value={team} disabled={Boolean(occupied && occupied.franchise !== profile?.franchise)}>{team}{occupied ? " — Picked by " + occupied.owner_name : " — Available"}</option>; })}</select></label><button className="primary" disabled={authBusy} onClick={handleClaimTeam}>Claim Franchise</button></div>}
             {authMessage && <span className="authMessage">{authMessage}</span>}
           </section>
         )}
@@ -452,45 +435,11 @@ function App() {
 
         {session && (
         <nav className="mainNav">
-          {profile?.role === "host" && <button className={activeTab === "setup" ? "active" : ""} onClick={() => setActiveTab("setup")}><span>01</span> Auction Setup</button>}
+          
           <button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><span>02</span> Live Auction</button>
           <button className={activeTab === "teams" ? "active" : ""} onClick={() => setActiveTab("teams")}><span>03</span> Team Overview</button>
           <button className={activeTab === "unsold" ? "active" : ""} onClick={() => setActiveTab("unsold")}><span>04</span> Unsold Players</button>
         </nav>)}
-
-        {session && profile?.role === "host" && activeTab === "setup" && (
-          <main>
-            <section className="panel">
-              <div className="sectionHead">
-                <div><p className="eyebrow">PRE-AUCTION CONFIGURATION</p><h1>Franchise Setup</h1><p className="muted">Configure each team's purse and roster capacity before the auction begins.</p></div>
-                <div className="pill"><span className="pillDot"></span> {players.length} PLAYERS LOADED</div>
-              </div>
-              <div className="setupStats">
-                <div className="setupStat"><span>FRANCHISES</span><strong>10</strong></div>
-                <div className="setupStat"><span>PLAYER POOL</span><strong>{players.length}</strong></div>
-                <div className="setupStat"><span>CONFIGURATION</span><strong className="statAccent">Editable</strong></div>
-              </div>
-              <div className="notice"><strong>Setup note</strong><span> Enter the finalized purse (₹ crore), total vacant squad slots, and overseas slots for each franchise.</span></div>
-              <div className="tableWrap setupTableWrap">
-                <table className="setupTable">
-                  <thead><tr><th>Franchise</th><th>Purse remaining <small>₹ Cr</small></th><th>Vacant squad slots</th><th>Overseas slots</th></tr></thead>
-                  <tbody>
-                    {TEAMS.map((team) => (
-                      <tr key={team} style={{ "--team-color": TEAM_COLORS[team] }}>
-                        <td><div className="franchiseCell"><span className="teamStripe"></span><span className="teamBadge">{team}</span><strong>{team}</strong></div></td>
-                        <td><div className="inputWithPrefix"><span>₹</span><input aria-label={team + " purse in crore"} type="number" min="0" step="0.01" placeholder="0.00" value={teamSetup[team].purse} onChange={(e) => updateTeamField(team, "purse", e.target.value)} /></div></td>
-                        <td><input aria-label={team + " vacant squad slots"} type="number" min="0" max="25" step="1" placeholder="0" value={teamSetup[team].squadSlots} onChange={(e) => updateTeamField(team, "squadSlots", e.target.value)} /></td>
-                        <td><input aria-label={team + " overseas slots"} type="number" min="0" max="8" step="1" placeholder="0" value={teamSetup[team].osSlots} onChange={(e) => updateTeamField(team, "osSlots", e.target.value)} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="tableFooter"><span><span className="footerDot"></span> {syncMessage}</span><span>Setup changes sync to the shared auction room</span></div>
-              <div className="auctionButtons"><button className="primary" disabled={auctionStarted || TEAMS.some((team) => teamSetup[team].purse === "" || teamSetup[team].squadSlots === "" || teamSetup[team].osSlots === "" || Number(teamSetup[team].squadSlots) > 25 || Number(teamSetup[team].osSlots) > 8 || Number(teamSetup[team].squadSlots) < 0 || Number(teamSetup[team].osSlots) < 0)} onClick={() => { const grouped = []; for (const player of players) { const last = grouped[grouped.length - 1]; if (!last || last.set_code !== player.set_code) grouped.push({ set_code: player.set_code, players: [player] }); else last.players.push(player); } const shuffled = grouped.flatMap((group) => { const list = [...group.players]; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; }); setPlayerOrderIds(shuffled.map((player) => player.id)); setCurrentPlayerIndex(0); setCurrentBid(getOpeningBid(shuffled[0]?.reserve_price_lakh || 0)); setAuctionStarted(true); restartBidTimer(); setActiveTab("live"); }}>▶ Start Auction</button></div>
-            </section>
-          </main>
-        )}
 
         {session && activeTab === "live" && profile && (
           <main>
@@ -503,13 +452,13 @@ function App() {
               <div className="bidTimerPanel">
                 <div className="bidTimerHeader"><span className="bidLabel">BIDDING TIMER</span><strong className={timerRemaining <= 10 ? "timerUrgent" : ""}>{String(Math.floor(timerRemaining / 60)).padStart(2, "0")}:{String(timerRemaining % 60).padStart(2, "0")}</strong><span className="timerState">{bidTimer.running ? (timerRemaining === 0 ? "TIME UP" : "RUNNING") : "PAUSED"}</span></div>
                 <div className="bidTimerControls">
-                  {profile.role === "host" && <><label>Timer duration <select aria-label="Auction timer duration" value={bidTimer.durationSeconds} onChange={(event) => updateTimerDuration(event.target.value)} disabled={auctionStarted}><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option></select></label><button className="secondary" onClick={toggleAuctionPause} disabled={!auctionStarted || (!bidTimer.running && !bidTimer.paused)}>{bidTimer.paused ? "▶ Resume Auction" : "Ⅱ Pause Auction"}</button></>}
+                  {profile.role === "host" && <><label>Timer duration <select aria-label="Auction timer duration" value={bidTimer.durationSeconds} onChange={(event) => updateTimerDuration(event.target.value)}><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option></select></label><button className="secondary" onClick={toggleAuctionPause} disabled={!auctionStarted || (!bidTimer.running && !bidTimer.paused)}>{bidTimer.paused ? "▶ Resume Auction" : "Ⅱ Pause Auction"}</button></>}
                 </div>
-                <div className="auctionFootnote">{profile.role === "host" ? (auctionStarted ? "Timer runs for each player and resets after every valid bid. Expiry settles the lot automatically." : "Choose a timer duration, complete setup, then press Start Auction.") : (auctionStarted ? "Countdown refreshes with every valid bid." : "Waiting for the Host to start the auction.")}</div>
+                <div className="auctionFootnote">{profile.role === "host" ? (auctionStarted ? "Timer runs for each player and resets after every valid bid. Expiry settles the lot automatically." : "Starting purse and squad values are preloaded. Choose a timer and press Start Auction.") : (auctionStarted ? "Countdown refreshes with every valid bid." : "Waiting for the Host to start the auction.")}</div>
               </div>
               <div className="bidBox"><div className="bidLabel">{bidTeam ? "CURRENT BID" : "BASE PRICE / OPENING BID"}</div><div className="amount">{formatBid(currentBid)}</div>{bidTeam ? <><div className="bidBy">Leading franchise</div><div className="bidTeamSelect" style={{ "--team-color": TEAM_COLORS[bidTeam] }}><span className="teamBadge">{bidTeam}</span><span className="leadingFranchise">{bidTeam}</span></div></> : <div className="bidBy">No bids yet</div>}</div>
               {lotResult && <div className={lotResult.status === "SOLD" ? "lotResultBanner lotSold" : "lotResultBanner lotUnsold"}><strong>{lotResult.status === "SOLD" ? "SOLD!" : "UNSOLD"}</strong><span>{lotResult.playerName}{lotResult.status === "SOLD" ? " — " + lotResult.team + " wins at " + formatBid(lotResult.amountLakh) : " — no bids received"}</span><small>Next player in 3 seconds…</small></div>}
-              <div className="auctionButtons">{(profile.role !== "host" && Boolean(profile.franchise)) && <button className="primary bidButton" onClick={handleNextBid} disabled={!auctionStarted || !canTeamBid(profile.franchise) || !bidTimer.running || Boolean(lotResult)}>＋ Place Bid · {profile.franchise}</button>}{profile.role === "host" && <button className="secondary" onClick={handleNextPlayer} disabled={!auctionStarted || currentPlayerIndex >= auctionPlayers.length - 1}>Skip / Next Player →</button>}</div>
+              <div className="auctionButtons">{Boolean(profile.franchise) && <button className="primary bidButton" onClick={handleNextBid} disabled={!auctionStarted || !canTeamBid(profile.franchise) || !bidTimer.running || Boolean(lotResult)}>＋ Place Bid · {profile.franchise}</button>}{profile.role === "host" && !auctionStarted && <button className="primary" onClick={() => { const grouped = []; for (const player of players) { const last = grouped[grouped.length - 1]; if (!last || last.set_code !== player.set_code) grouped.push({ set_code: player.set_code, players: [player] }); else last.players.push(player); } const shuffled = grouped.flatMap((group) => { const list = [...group.players]; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; }); setPlayerOrderIds(shuffled.map((player) => player.id)); setCurrentPlayerIndex(0); setCurrentBid(getOpeningBid(shuffled[0]?.reserve_price_lakh || 0)); setBidTeam(""); setLotResult(null); resolvedPlayerIndex.current = -1; setAuctionStarted(true); restartBidTimer(); }}>▶ Start Auction</button>}</div>
               <div className="auctionFootnote">{!canTeamBid(profile.role === "owner" ? profile.franchise : bidTeam) ? (profile.role === "owner" ? profile.franchise : bidTeam) + " is ineligible to bid for this player: squad capacity is full, overseas limit is full for an overseas player, or setup is incomplete." : syncMessage + ". The highest bidder wins automatically when the timer expires."}</div>
             </section>
           </main>
