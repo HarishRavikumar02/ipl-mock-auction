@@ -458,7 +458,7 @@ function App() {
               <div className="bidBox"><div className="bidLabel">{bidTeam ? "CURRENT BID" : "BASE PRICE / OPENING BID"}</div><div className="amount">{formatBid(currentBid)}</div>{bidTeam ? <><div className="bidBy">Leading franchise</div><div className="bidTeamSelect" style={{ "--team-color": TEAM_COLORS[bidTeam] }}><span className="teamBadge">{bidTeam}</span><span className="leadingFranchise">{bidTeam}</span></div></> : <div className="bidBy">No bids yet</div>}</div>
               {lotResult && <div className={lotResult.status === "SOLD" ? "lotResultBanner lotSold" : "lotResultBanner lotUnsold"}><strong>{lotResult.status === "SOLD" ? "SOLD!" : "UNSOLD"}</strong><span>{lotResult.playerName}{lotResult.status === "SOLD" ? " — " + lotResult.team + " wins at " + formatBid(lotResult.amountLakh) : " — no bids received"}</span><small>Next player in 3 seconds…</small></div>}
               <div className="auctionButtons">{Boolean(profile.franchise) && <button className="primary bidButton" onClick={handleNextBid} disabled={!auctionStarted || !canTeamBid(profile.franchise) || !bidTimer.running || Boolean(lotResult)}>＋ Place Bid · {profile.franchise}</button>}</div>
-              <div className="auctionFootnote">{!canTeamBid(profile.franchise || bidTeam) ? `${profile.franchise || bidTeam} is ineligible to bid for this player: squad capacity or overseas limit may be full.` : `${syncMessage}. The highest bidder wins automatically when the timer expires.`}</div>
+              <div className="auctionFootnote">{syncMessage}</div>
             </section>
           </main>
         )}
