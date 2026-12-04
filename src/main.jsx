@@ -62,6 +62,38 @@ function App() {
   profileRef.current = profile;
   const currentAuctionRef = useRef({ currentPlayerIndex, currentBid, bidTeam });
   currentAuctionRef.current = { currentPlayerIndex, currentBid, bidTeam };
+  const audioContextRef = useRef(null);
+  const lastTickSecondRef = useRef(null);
+
+  function playAuctionTone(frequency, duration = 0.09, type = "square", volume = 0.045) {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioContextRef.current) audioContextRef.current = new AudioContextClass();
+      const context = audioContextRef.current;
+      if (context.state === "suspended") context.resume();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, context.currentTime);
+      gain.gain.setValueAtTime(volume, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + duration);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + duration);
+    } catch (soundError) { /* Audio is optional; bidding must remain usable. */ }
+  }
+
+  function playBidSound() {
+    playAuctionTone(880, 0.07, "sine", 0.055);
+    window.setTimeout(() => playAuctionTone(1175, 0.1, "sine", 0.045), 65);
+  }
+
+  function playBombTick() {
+    playAuctionTone(155, 0.13, "square", 0.055);
+    window.setTimeout(() => playAuctionTone(95, 0.08, "triangle", 0.035), 55);
+  }
 
   useEffect(() => {
     let active = true;
@@ -217,10 +249,15 @@ function App() {
     : Math.max(0, Number(bidTimer.remainingSeconds || 0));
 
   useEffect(() => {
+    if (auctionStarted && bidTimer.running && timerRemaining >= 1 && timerRemaining <= 3 && lastTickSecondRef.current !== timerRemaining) {
+      lastTickSecondRef.current = timerRemaining;
+      playBombTick();
+    }
+    if (timerRemaining > 3 || !bidTimer.running) lastTickSecondRef.current = null;
     if (auctionStarted && bidTimer.running && bidTimer.deadlineMs && timerNow >= bidTimer.deadlineMs) {
       setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false }));
     }
-  }, [timerNow, auctionStarted, bidTimer.running, bidTimer.deadlineMs]);
+  }, [timerNow, auctionStarted, bidTimer.running, bidTimer.deadlineMs, timerRemaining]);
 
   // Host controls timer duration and can pause/resume the live countdown.
   function updateTimerDuration(value) {
@@ -367,6 +404,19 @@ function App() {
     else { setProfile(data); setActiveTab("live"); setAuthMessage("Franchise claimed: " + selectedTeam); }
   }
 
+  async function removeFranchiseOwner(userId, team) {
+    if (profile?.role !== "host") return;
+    const confirmed = window.confirm("Remove " + (franchiseOwners.find((entry) => entry.user_id === userId)?.owner_name || "this owner") + " from " + team + "? They will be able to select another available team.");
+    if (!confirmed) return;
+    setAuthBusy(true);
+    const { error } = await supabase.rpc("remove_franchise_owner", { p_user_id: userId });
+    setAuthBusy(false);
+    if (error) { setAuthMessage("Could not remove owner: " + error.message); return; }
+    setAuthMessage("Owner removed from " + team + ".");
+    const { data } = await supabase.rpc("get_franchise_owners");
+    if (data) setFranchiseOwners(data);
+  }
+
   async function handlePasswordReset() {
     if (!authEmail.trim()) {
       setAuthMessage("Enter your account email first, then click Forgot Password.");
@@ -408,6 +458,7 @@ function App() {
       window.alert(team + " cannot bid for this player because its squad or overseas limit is full.");
       return;
     }
+    playBidSound();
     setBidTeam(team);
     setCurrentBid((previousBid) => bidTeam ? getNextBid(previousBid) : previousBid);
     ownerBidRequestCount.current += 1;
@@ -462,7 +513,7 @@ function App() {
                 return <article key={team} className={selected ? "selectionTeamCard selected" : "selectionTeamCard"} style={{ "--team-color": TEAM_COLORS[team] }}>
                   <div className="selectionTeamIdentity"><span className="teamBadge selectionLogo">{team}</span><div><h3>{team}</h3><small>{owner ? (selected ? "Your franchise" : "Selected by " + owner.owner_name) : "Available to claim"}</small></div><span className={owner ? "ownerBoardStatus selected" : "ownerBoardStatus"}>{owner ? "CLAIMED" : "OPEN"}</span></div>
                   <div className="selectionTeamMetrics"><div><small>PURSE LEFT</small><strong>₹{Number(setup.purse).toFixed(2)} Cr</strong></div><div><small>SQUAD SLOTS</small><strong>{setup.squadSlots} / 25</strong></div><div><small>OVERSEAS SLOTS</small><strong>{setup.osSlots} / 8</strong></div></div>
-                  {available && <button className={selected ? "secondary" : "primary"} disabled={authBusy || selected} onClick={() => { setClaimTeam(team); handleClaimTeam(team); }}>{selected ? "Selected Team" : selected ? "Your Team" : "Select " + team}</button>}
+                  {(available || selected) && <button className={selected ? "secondary" : "primary"} disabled={authBusy} onClick={() => { setClaimTeam(team); handleClaimTeam(selected ? null : team); }}>{selected ? "Deselect " + team : "Select " + team}</button>}
                 </article>;
               })}
             </div>
@@ -479,7 +530,7 @@ function App() {
             <div className="ownerBoardGrid">
               {TEAMS.map((team) => {
                 const owner = franchiseOwners.find((entry) => entry.franchise === team);
-                return <div key={team} className="ownerBoardItem" style={{ "--team-color": TEAM_COLORS[team] }}><span className="teamBadge">{team}</span><div><strong>{team}</strong><small>{owner ? "Picked by " + owner.owner_name : "Available"}</small></div><span className={owner ? "ownerBoardStatus selected" : "ownerBoardStatus"}>{owner ? "SELECTED" : "OPEN"}</span></div>;
+                return <div key={team} className="ownerBoardItem" style={{ "--team-color": TEAM_COLORS[team] }}><span className="teamBadge">{team}</span><div><strong>{team}</strong><small>{owner ? "Picked by " + owner.owner_name : "Available"}</small></div><span className={owner ? "ownerBoardStatus selected" : "ownerBoardStatus"}>{owner ? "SELECTED" : "OPEN"}</span>{profile?.role === "host" && owner && owner.role !== "host" && <button className="danger ownerRemoveButton" disabled={authBusy} onClick={() => removeFranchiseOwner(owner.user_id, team)}>Remove</button>}</div>;
               })}
             </div>
           </section>
