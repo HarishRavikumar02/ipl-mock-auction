@@ -43,6 +43,7 @@ function App() {
   const [roomReady, setRoomReady] = useState(false);
   const [syncMessage, setSyncMessage] = useState("Connecting to shared auction room…");
   const lastSyncedJson = useRef("");
+  const hostRefreshResetDone = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -141,6 +142,23 @@ function App() {
   }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds]);
 
   const auctionPlayers = playerOrderIds.length === players.length ? playerOrderIds.map((id) => players.find((player) => player.id === id)).filter(Boolean) : players;
+  // A fresh page load by the Host resets the room to pre-auction setup. Owners only read the room state.
+  useEffect(() => {
+    if (!roomReady || profile?.role !== "host" || !players.length || hostRefreshResetDone.current) return;
+    hostRefreshResetDone.current = true;
+    setTeamSetup(Object.fromEntries(TEAMS.map((team) => [team, { purse: "", squadSlots: "", osSlots: "" }])));
+    setCurrentPlayerIndex(0);
+    setCurrentBid(getOpeningBid(players[0].reserve_price_lakh));
+    setBidTeam("CSK");
+    setPurchases([]);
+    setUnsoldPlayers([]);
+    setPlayerOrderIds([]);
+    setAuctionStarted(false);
+    setBidTimer({ durationSeconds: 10, remainingSeconds: 10, deadlineMs: null, running: false, paused: false });
+    setActiveTab("setup");
+    lastSyncedJson.current = "";
+  }, [roomReady, profile, players]);
+
   const currentPlayer = auctionPlayers[currentPlayerIndex];
 
   useEffect(() => {
