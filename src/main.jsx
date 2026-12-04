@@ -28,6 +28,7 @@ function App() {
   const [authMessage, setAuthMessage] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [claimTeam, setClaimTeam] = useState("CSK");
+  const [franchiseOwners, setFranchiseOwners] = useState([]);
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
   const [currentBid, setCurrentBid] = useState(0);
   const [bidTeam, setBidTeam] = useState("");
@@ -86,6 +87,22 @@ function App() {
     }
     loadPlayers();
   }, []);
+
+  useEffect(() => {
+    if (!session) { setFranchiseOwners([]); return; }
+    let active = true;
+    const loadOwners = async () => {
+      const { data, error } = await supabase.rpc("get_franchise_owners");
+      if (active && !error) setFranchiseOwners(data || []);
+    };
+    loadOwners();
+    const interval = window.setInterval(loadOwners, 5000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, [session]);
+
+  useEffect(() => {
+    if (profile?.role === "owner" && profile.franchise) setActiveTab("live");
+  }, [profile]);
 
   useEffect(() => {
     let active = true;
@@ -305,7 +322,7 @@ function App() {
     const { data, error } = await supabase.rpc("claim_franchise", { p_franchise: claimTeam });
     setAuthBusy(false);
     if (error) setAuthMessage(error.message);
-    else { setProfile(data); setAuthMessage("Franchise claimed: " + claimTeam); }
+    else { setProfile(data); setActiveTab("live"); setAuthMessage("Franchise claimed: " + claimTeam); }
   }
 
   async function handlePasswordReset() {
@@ -416,8 +433,20 @@ function App() {
           </section>
         ) : (
           <section className="authBar"><span>Signed in as <strong>{session.user.user_metadata?.display_name || session.user.email || "Guest"}</strong> · Role: <strong>{profile?.role || "player"}</strong>{profile?.franchise ? " · Franchise: " + profile.franchise : ""}</span><button className="secondary" onClick={handleSignOut}>Sign Out</button>
-            {profile && profile.role !== "host" && !profile.franchise && <div className="claimFranchise"><label>Choose your franchise<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => <option key={team}>{team}</option>)}</select></label><button className="primary" disabled={authBusy} onClick={handleClaimTeam}>Claim Franchise</button></div>}
+            {profile && profile.role !== "host" && !profile.franchise && <div className="claimFranchise"><label>Choose your franchise<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => { const occupied = franchiseOwners.find((entry) => entry.franchise === team); return <option key={team} value={team} disabled={Boolean(occupied && occupied.franchise !== profile?.franchise)}>{team}{occupied ? " — Picked by " + occupied.owner_name : " — Available"}</option>; })}</select></label><button className="primary" disabled={authBusy} onClick={handleClaimTeam}>Claim Franchise</button></div>}
             {authMessage && <span className="authMessage">{authMessage}</span>}
+          </section>
+        )}
+
+        {session && (
+          <section className="franchiseOwnerBoard">
+            <div className="ownerBoardHead"><div><p className="eyebrow">FRANCHISE SELECTION</p><h2>Team Owners</h2></div><span>{franchiseOwners.length} / 10 selected</span></div>
+            <div className="ownerBoardGrid">
+              {TEAMS.map((team) => {
+                const owner = franchiseOwners.find((entry) => entry.franchise === team);
+                return <div key={team} className="ownerBoardItem" style={{ "--team-color": TEAM_COLORS[team] }}><span className="teamBadge">{team}</span><div><strong>{team}</strong><small>{owner ? "Picked by " + owner.owner_name : "Available"}</small></div><span className={owner ? "ownerBoardStatus selected" : "ownerBoardStatus"}>{owner ? "SELECTED" : "OPEN"}</span></div>;
+              })}
+            </div>
           </section>
         )}
 
