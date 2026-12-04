@@ -47,6 +47,8 @@ function App() {
   const ownerBidRequestCount = useRef(0);
   const ownerBidRequestHandled = useRef(0);
   const hostRefreshResetDone = useRef(false);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
 
   useEffect(() => {
     let active = true;
@@ -110,7 +112,8 @@ function App() {
     loadRoom();
     const channel = supabase.channel("auction-room-main")
       .on("postgres_changes", { event: "*", schema: "public", table: "auction_room_state", filter: "room_id=eq.main" }, (payload) => {
-        applyRoom(payload.new?.state);
+        // The Host is the authoritative editor; ignore room echoes that can overwrite setup input while typing.
+        if (profileRef.current?.role !== "host") applyRoom(payload.new?.state);
         setSyncMessage("Live updates connected");
       })
       .subscribe((status) => { if (status === "SUBSCRIBED") setSyncMessage("Live updates connected"); });
