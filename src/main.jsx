@@ -12,6 +12,35 @@ const TEAM_COLORS = {
   DC: "#3b82f6", SRH: "#f97316", RR: "#ec4899", PBKS: "#e11d48",
   GT: "#14b8a6", LSG: "#800020"
 };
+const INITIAL_TEAM_SQUADS = {
+  CSK: [
+    ["Sanju Samson", 1800], ["Ayush Mhatre", 30], ["Jos Buttler", 1000, true], ["Tim David", 200, true],
+    ["Jamie Overton", 150, true], ["Prince Yadav", 30], ["Rinku Singh", 1000], ["Washington Sundar", 200],
+    ["Karthik Tyagi", 30], ["Urvil Patel", 30], ["Harshit Rana", 400], ["Mukesh Choudhary", 30],
+    ["Digvesh Rathi", 30], ["Noor Ahmed", 1000, true], ["Liam Livingstone", 600, true], ["Anukul Roy", 30],
+    ["Rahul Chahar", 520], ["Shreyas Gopal", 30], ["Ramakrishna Gosh", 30], ["Shardul Thakur", 200]
+  ],
+  GT: [
+    ["Shubhman Gill", 1650], ["Tom Banton", 200, true], ["Anuj Rawat", 30], ["Glenn Phillips", 200, true],
+    ["Nishant Sindhu", 30], ["Sai Sudharshan", 850], ["Rahul Tewatia", 400], ["Jason Holder", 700, true],
+    ["Rashid Khan", 1800, true], ["Kagiso Rabada", 1075, true], ["Mohammad Siraj", 1225], ["Gurnoor Brar", 130],
+    ["Manav Suthar", 30], ["Kumar Kushagra", 65], ["Ashok Sharma", 90], ["Arshad Khan", 130],
+    ["Risabh Pant", 750], ["Suryansh Shedge", 30], ["Shivam Dube", 800], ["Ramandeep Singh", 200],
+    ["Kyle Jamieson", 200, true], ["Harshal Patel", 400], ["Jayanth Yadav", 75]
+  ],
+  MI: [
+    ["Rohit Sharma", 1630], ["Surya Kumar Yadav", 1635], ["Tilak Varma", 800], ["Ryan Rickleton", 100, true],
+    ["Naman dhir", 525], ["Sherfane Rutherford", 260, true], ["Mitchell Santner", 200, true], ["Corbin Bosch", 75, true],
+    ["Arshdeep Singh", 1800], ["Jasprit Bumrah", 1800], ["Raghu Sharma", 30], ["Sameer Rizvi", 100],
+    ["Smaran Ravichandran", 30], ["Akeal Hosein", 200, true]
+  ]
+};
+function getInitialTeamSquad(team) {
+  return (INITIAL_TEAM_SQUADS[team] || []).map(([playerName, valueLakh, overseas]) => ({
+    playerName, valueLakh, country: overseas ? "Overseas" : "India", isAuctionBuy: false
+  }));
+}
+
 const INITIAL_TEAM_SETUP = {
   CSK: { purse: "54.50", squadSlots: "5", osSlots: "3" },
   MI: { purse: "38.15", squadSlots: "11", osSlots: "3" },
@@ -704,19 +733,37 @@ function App() {
                         <div className="teamMetric"><span>SQUAD USED</span><strong>{squadUsed}<small>/ 25</small></strong></div>
                         <div className="teamMetric"><span>OVERSEAS USED</span><strong>{overseasUsed}<small>/ 8</small></strong></div>
                       </div>
-                      <details className="teamPurchasesDropdown">
-                        <summary><span>Players bought</span><span className="purchaseCount">{teamPurchases.length}</span><span className="summaryChevron">⌄</span></summary>
-                        <div className="teamPurchasesList">
-                          {teamPurchases.length === 0
-                            ? <div className="emptyPurchases"><span className="emptyPurchaseIcon">＋</span><p>No auction purchases yet</p><small>Players sold to {team} will appear here</small></div>
-                            : teamPurchases.map((purchase, index) => (
-                              <div className="teamPurchaseRow" key={purchase.playerId || index}>
-                                <div className="purchasePlayerInfo"><strong>{purchase.playerName}</strong><span className={String(purchase.country || "").toLowerCase().includes("india") ? "playerNationality indian" : "playerNationality overseas"}>{String(purchase.country || "").toLowerCase().includes("india") ? "INDIAN" : "OVERSEAS"}</span></div>
-                                <div className="purchasePrice"><small>WINNING BID</small><strong>{formatBid(purchase.amountLakh)}</strong></div>
-                              </div>
-                            ))}
-                        </div>
-                      </details>
+                      {(() => {
+                        const initialSquad = getInitialTeamSquad(team);
+                        const combinedSquad = [
+                          ...initialSquad,
+                          ...teamPurchases.map((purchase) => ({
+                            playerName: purchase.playerName,
+                            valueLakh: purchase.amountLakh,
+                            country: purchase.country,
+                            playerId: purchase.playerId,
+                            isAuctionBuy: true
+                          }))
+                        ];
+                        return <details className="teamPurchasesDropdown">
+                          <summary><span>Team Squad</span><span className="purchaseCount">{combinedSquad.length}</span><span className="summaryChevron">⌄</span></summary>
+                          <div className="teamPurchasesList">
+                            {combinedSquad.length === 0
+                              ? <div className="emptyPurchases"><span className="emptyPurchaseIcon">＋</span><p>Squad not added yet</p><small>Squad players and auction buys will appear here</small></div>
+                              : combinedSquad.map((player, index) => {
+                                const isIndian = String(player.country || "").toLowerCase().includes("india");
+                                return <div className="teamPurchaseRow" key={player.playerId || player.playerName + "-" + index}>
+                                  <div className="purchasePlayerInfo">
+                                    <strong>{player.playerName}</strong>
+                                    <span className={isIndian ? "playerNationality indian" : "playerNationality overseas"}>{isIndian ? "INDIAN" : "OVERSEAS"}</span>
+                                    {player.isAuctionBuy && <span className="auctionBuyTag">AUCTION BUY</span>}
+                                  </div>
+                                  <div className="purchasePrice"><small>{player.isAuctionBuy ? "WINNING BID" : "SQUAD VALUE"}</small><strong>{formatBid(player.valueLakh)}</strong></div>
+                                </div>;
+                              })}
+                          </div>
+                        </details>;
+                      })()}
                     </article>
                   );
                 })}
