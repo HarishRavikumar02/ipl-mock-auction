@@ -212,7 +212,8 @@ function App() {
     setBidTimer((previous) => ({
       ...previous,
       durationSeconds: seconds,
-      ...(previous.running ? { remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000 } : {})
+      remainingSeconds: seconds,
+      deadlineMs: previous.running ? Date.now() + seconds * 1000 : null
     }));
   }
 
