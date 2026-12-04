@@ -227,6 +227,11 @@ function App() {
     if (profile?.role !== "host") return;
     const confirmed = window.confirm("Start a new auction? This clears all purchases, unsold players, bids and auction progress, and restores the original purse and slot values for every team. Team ownership selections will be kept.");
     if (!confirmed) return;
+    setAuthBusy(true);
+    const { error: resetError } = await supabase.rpc("reset_auction_room");
+    setAuthBusy(false);
+    if (resetError) { setSyncMessage("Auction reset failed: " + resetError.message); window.alert("Auction reset failed. Apply the updated Supabase SQL first. " + resetError.message); return; }
+    setProfile((previous) => previous ? { ...previous, franchise: null } : previous);
     resolvedPlayerIndex.current = -1;
     lastSyncedJson.current = "";
     setTeamSetup(INITIAL_TEAM_SETUP);
@@ -422,7 +427,7 @@ function App() {
           </section>
         ) : (
           <section className="authBar"><span>Signed in as <strong>{session.user.user_metadata?.display_name || session.user.email || "Guest"}</strong> · Role: <strong>{profile?.role || "player"}</strong>{profile?.franchise ? " · Franchise: " + profile.franchise : ""}</span><button className="secondary" onClick={handleSignOut}>Sign Out</button>
-            {profile && !profile.franchise && <div className="claimFranchise"><label>Choose your franchise<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => { const occupied = franchiseOwners.find((entry) => entry.franchise === team); return <option key={team} value={team} disabled={Boolean(occupied && occupied.franchise !== profile?.franchise)}>{team}{occupied ? " — Picked by " + occupied.owner_name : " — Available"}</option>; })}</select></label><button className="primary" disabled={authBusy} onClick={handleClaimTeam}>Claim Franchise</button></div>}
+            {profile && <div className="claimFranchise"><label>{profile.franchise ? "Switch franchise" : "Choose your franchise"}<select value={claimTeam} onChange={(e) => setClaimTeam(e.target.value)}>{TEAMS.map((team) => { const occupied = franchiseOwners.find((entry) => entry.franchise === team); return <option key={team} value={team} disabled={Boolean(occupied && occupied.franchise !== profile?.franchise)}>{team}{occupied ? " — Picked by " + occupied.owner_name : " — Available"}{team === profile.franchise ? " — Your team" : ""}</option>; })}</select></label><button className="primary" disabled={authBusy || claimTeam === profile.franchise} onClick={handleClaimTeam}>{profile.franchise ? "Switch Team" : "Claim Franchise"}</button></div>}
             {authMessage && <span className="authMessage">{authMessage}</span>}
           </section>
         )}
