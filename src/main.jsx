@@ -34,6 +34,7 @@ function App() {
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [guestName, setGuestName] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [authMessage, setAuthMessage] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [claimTeam, setClaimTeam] = useState("CSK");
@@ -300,13 +301,19 @@ function App() {
   async function handleAuth(mode) {
     setAuthBusy(true);
     setAuthMessage("");
+    const name = displayName.trim();
+    if (!name) { setAuthBusy(false); setAuthMessage("Enter the username you want displayed during the auction."); return; }
     const result = mode === "signin"
       ? await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword })
-      : await supabase.auth.signUp({ email: authEmail.trim(), password: authPassword });
+      : await supabase.auth.signUp({ email: authEmail.trim(), password: authPassword, options: { data: { display_name: name, name } } });
+    if (result.error) { setAuthBusy(false); setAuthMessage(result.error.message); return; }
+    if (result.data.user && result.data.session) {
+      const { error: metadataError } = await supabase.auth.updateUser({ data: { display_name: name, name } });
+      if (metadataError) { setAuthBusy(false); setAuthMessage("Signed in, but username could not be saved: " + metadataError.message); return; }
+    }
     setAuthBusy(false);
-    if (result.error) setAuthMessage(result.error.message);
-    else if (mode === "signup" && !result.data.session) setAuthMessage("Account created. Check your email to confirm the account before signing in.");
-    else setAuthMessage(mode === "signin" ? "Signed in successfully." : "Account created successfully.");
+    if (mode === "signup" && !result.data.session) setAuthMessage("Account created. Check your email to confirm the account before signing in.");
+    else setAuthMessage(mode === "signin" ? "Signed in successfully as " + name + "." : "Account created successfully.");
   }
 
   async function handleGuestSignIn() {
@@ -407,8 +414,8 @@ function App() {
           <section className="panel authPanel">
             <p className="eyebrow">SECURE AUCTION ACCESS</p><h1>Sign in to the Auction Room</h1>
             <p className="muted">Use your email and password. New franchise owners can create an account here, or join as a guest with a display name.</p>
-            <div className="authFields"><label>Email<input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" /></label><label>Password<input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Password" autoComplete="current-password" /></label></div>
-            <div className="auctionButtons"><button className="primary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signin")}>Sign In</button><button className="secondary" disabled={authBusy || !authEmail || !authPassword} onClick={() => handleAuth("signup")}>Create Account</button></div>
+            <div className="authFields"><label>Auction username<input type="text" maxLength="32" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Name shown to other owners" autoComplete="nickname" /></label><label>Email<input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" /></label><label>Password<input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Password" autoComplete="current-password" /></label></div>
+            <div className="auctionButtons"><button className="primary" disabled={authBusy || !authEmail || !authPassword || !displayName.trim()} onClick={() => handleAuth("signin")}>Sign In</button><button className="secondary" disabled={authBusy || !authEmail || !authPassword || !displayName.trim()} onClick={() => handleAuth("signup")}>Create Account</button></div>
             <div className="forgotPasswordRow"><button className="secondary forgotPasswordButton" disabled={authBusy || !authEmail.trim()} onClick={handlePasswordReset}>Forgot Password?</button></div>
             <div className="guestSignIn"><label>Guest display name<input type="text" maxLength="32" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Enter the name you want others to see" /></label><button className="secondary" disabled={authBusy || !guestName.trim()} onClick={handleGuestSignIn}>Join as Guest</button></div>
             {authMessage && <p className="authMessage">{authMessage}</p>}
