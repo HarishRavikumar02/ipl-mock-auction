@@ -36,7 +36,8 @@ function App() {
   const [purchases, setPurchases] = useState([]);
   const [unsoldPlayers, setUnsoldPlayers] = useState([]);
   const resolvedPlayerIndex = useRef(-1);
-  const [bidTimer, setBidTimer] = useState({ durationSeconds: 30, remainingSeconds: 30, deadlineMs: null, running: false, paused: false });
+  const [bidTimer, setBidTimer] = useState({ durationSeconds: 10, remainingSeconds: 10, deadlineMs: null, running: false, paused: false });
+  const [auctionStarted, setAuctionStarted] = useState(false);
   const [timerNow, setTimerNow] = useState(Date.now());
   const [roomReady, setRoomReady] = useState(false);
   const [syncMessage, setSyncMessage] = useState("Connecting to shared auction room…");
@@ -90,6 +91,7 @@ function App() {
       if (Array.isArray(state.purchases)) setPurchases(state.purchases);
       if (Array.isArray(state.unsoldPlayers)) setUnsoldPlayers(state.unsoldPlayers);
       if (state.bidTimer) setBidTimer(state.bidTimer);
+      if (typeof state.auctionStarted === "boolean") setAuctionStarted(state.auctionStarted);
     };
     async function loadRoom() {
       const { data, error } = await supabase.from("auction_room_state").select("state").eq("room_id", "main").maybeSingle();
@@ -110,7 +112,7 @@ function App() {
 
   useEffect(() => {
     if (!roomReady || !session || !profile || !["host", "owner"].includes(profile.role)) return;
-    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer };
+    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted };
     const stateJson = JSON.stringify(state);
     if (stateJson === lastSyncedJson.current) return;
     lastSyncedJson.current = stateJson;
@@ -134,7 +136,7 @@ function App() {
         }
       } else setSyncMessage("Shared auction room connected");
     });
-  }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer]);
+  }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted]);
 
   const currentPlayer = players[currentPlayerIndex];
 
@@ -148,14 +150,14 @@ function App() {
     : Math.max(0, Number(bidTimer.remainingSeconds || 0));
 
   useEffect(() => {
-    if (bidTimer.running && bidTimer.deadlineMs && timerNow >= bidTimer.deadlineMs) {
+    if (auctionStarted && bidTimer.running && bidTimer.deadlineMs && timerNow >= bidTimer.deadlineMs) {
       setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false }));
     }
-  }, [timerNow, bidTimer.running, bidTimer.deadlineMs]);
+  }, [timerNow, auctionStarted, bidTimer.running, bidTimer.deadlineMs]);
 
   // Host controls timer duration and can pause/resume the live countdown.
   function updateTimerDuration(value) {
-    const seconds = Math.max(1, Math.min(600, Number(value) || 1));
+    const seconds = [5, 10, 15, 20].includes(Number(value)) ? Number(value) : 10;
     setBidTimer((previous) => ({
       ...previous,
       durationSeconds: seconds,
@@ -164,7 +166,7 @@ function App() {
   }
 
   function restartBidTimer() {
-    const seconds = Math.max(1, Number(bidTimer.durationSeconds || 30));
+    const seconds = [5, 10, 15, 20].includes(Number(bidTimer.durationSeconds)) ? Number(bidTimer.durationSeconds) : 10;
     setBidTimer((previous) => ({ ...previous, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true, paused: false }));
   }
 
@@ -179,14 +181,14 @@ function App() {
 
   // On the first load, the host starts the first player's countdown automatically.
   useEffect(() => {
-    if (profile?.role !== "host" || !roomReady || !currentPlayer || bidTimer.running || bidTimer.paused || Number(bidTimer.remainingSeconds || 0) <= 0) return;
+    if (profile?.role !== "host" || !auctionStarted || !roomReady || !currentPlayer || bidTimer.running || bidTimer.paused || Number(bidTimer.remainingSeconds || 0) <= 0) return;
     const seconds = Math.max(1, Number(bidTimer.durationSeconds || 30));
     setBidTimer((previous) => ({ ...previous, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true }));
-  }, [profile, roomReady, currentPlayer, bidTimer.running, bidTimer.remainingSeconds, bidTimer.durationSeconds]);
+  }, [profile, auctionStarted, roomReady, currentPlayer, bidTimer.running, bidTimer.remainingSeconds, bidTimer.durationSeconds]);
 
   // Host automatically resolves the lot when the shared countdown expires.
   useEffect(() => {
-    if (profile?.role !== "host" || timerRemaining > 0 || resolvedPlayerIndex.current === currentPlayerIndex || !currentPlayer) return;
+    if (profile?.role !== "host" || !auctionStarted || timerRemaining > 0 || resolvedPlayerIndex.current === currentPlayerIndex || !currentPlayer) return;
     resolvedPlayerIndex.current = currentPlayerIndex;
     const openingBid = getOpeningBid(currentPlayer.reserve_price_lakh);
     const hasBid = currentBid > openingBid;
@@ -210,7 +212,7 @@ function App() {
     } else {
       setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false }));
     }
-  }, [profile, bidTimer.running, timerRemaining, currentPlayerIndex, currentPlayer, currentBid, bidTeam, teamSetup, players]);
+  }, [profile, auctionStarted, bidTimer.running, timerRemaining, currentPlayerIndex, currentPlayer, currentBid, bidTeam, teamSetup, players]);
 
   async function handleAuth(mode) {
     setAuthBusy(true);
@@ -398,6 +400,7 @@ function App() {
                 </table>
               </div>
               <div className="tableFooter"><span><span className="footerDot"></span> {syncMessage}</span><span>Setup changes sync to the shared auction room</span></div>
+              <div className="auctionButtons"><button className="primary" disabled={auctionStarted || TEAMS.some((team) => teamSetup[team].purse === "" || teamSetup[team].squadSlots === "" || teamSetup[team].osSlots === "" || Number(teamSetup[team].squadSlots) > 25 || Number(teamSetup[team].osSlots) > 8 || Number(teamSetup[team].squadSlots) < 0 || Number(teamSetup[team].osSlots) < 0)} onClick={() => { setAuctionStarted(true); restartBidTimer(); setActiveTab("live"); }}>▶ Start Auction</button></div>
             </section>
           </main>
         )}
@@ -413,12 +416,12 @@ function App() {
               <div className="bidTimerPanel">
                 <div className="bidTimerHeader"><span className="bidLabel">BIDDING TIMER</span><strong className={timerRemaining <= 10 ? "timerUrgent" : ""}>{String(Math.floor(timerRemaining / 60)).padStart(2, "0")}:{String(timerRemaining % 60).padStart(2, "0")}</strong><span className="timerState">{bidTimer.running ? (timerRemaining === 0 ? "TIME UP" : "RUNNING") : "PAUSED"}</span></div>
                 <div className="bidTimerControls">
-                  {profile.role === "host" && <><label>Timer duration (seconds) <input aria-label="Bidding timer duration in seconds" type="number" min="1" max="600" value={bidTimer.durationSeconds} onChange={(event) => updateTimerDuration(event.target.value)} /></label><button className="secondary" onClick={toggleAuctionPause} disabled={!bidTimer.running && !bidTimer.paused}>{bidTimer.paused ? "▶ Resume Auction" : "Ⅱ Pause Auction"}</button></>}
+                  {profile.role === "host" && <><label>Timer duration <select aria-label="Auction timer duration" value={bidTimer.durationSeconds} onChange={(event) => updateTimerDuration(event.target.value)} disabled={auctionStarted}><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option></select></label><button className="secondary" onClick={toggleAuctionPause} disabled={!auctionStarted || (!bidTimer.running && !bidTimer.paused)}>{bidTimer.paused ? "▶ Resume Auction" : "Ⅱ Pause Auction"}</button></>}
                 </div>
-                <div className="auctionFootnote">{profile.role === "host" ? "Timer starts automatically for each player and resets after every bid. Expiry settles the lot automatically." : "Countdown starts automatically and refreshes with every new bid."}</div>
+                <div className="auctionFootnote">{profile.role === "host" ? (auctionStarted ? "Timer runs for each player and resets after every valid bid. Expiry settles the lot automatically." : "Choose a timer duration, complete setup, then press Start Auction.") : (auctionStarted ? "Countdown refreshes with every valid bid." : "Waiting for the Host to start the auction.")}</div>
               </div>
               <div className="bidBox"><div className="bidLabel">CURRENT BID</div><div className="amount">{formatBid(currentBid)}</div><div className="bidBy">Leading franchise</div><div className="bidTeamSelect" style={{ "--team-color": TEAM_COLORS[bidTeam] }}><span className="teamBadge">{bidTeam}</span><span className="leadingFranchise">{bidTeam}</span></div></div>
-              <div className="auctionButtons">{(profile.role === "owner" || (profile.role !== "host" && Boolean(profile.franchise))) && <button className="primary bidButton" onClick={handleNextBid} disabled={!canTeamBid(profile.franchise) || !bidTimer.running}>＋ Place Bid · {profile.franchise}</button>}{profile.role === "host" && <button className="secondary" onClick={handleNextPlayer} disabled={currentPlayerIndex >= players.length - 1}>Skip / Next Player →</button>}</div>
+              <div className="auctionButtons">{(profile.role === "owner" || (profile.role !== "host" && Boolean(profile.franchise))) && <button className="primary bidButton" onClick={handleNextBid} disabled={!auctionStarted || !canTeamBid(profile.franchise) || !bidTimer.running}>＋ Place Bid · {profile.franchise}</button>}{profile.role === "host" && <button className="secondary" onClick={handleNextPlayer} disabled={!auctionStarted || currentPlayerIndex >= players.length - 1}>Skip / Next Player →</button>}</div>
               <div className="auctionFootnote">{!canTeamBid(profile.role === "owner" ? profile.franchise : bidTeam) ? (profile.role === "owner" ? profile.franchise : bidTeam) + " is ineligible to bid for this player: squad capacity is full, overseas limit is full for an overseas player, or setup is incomplete." : syncMessage + ". The highest bidder wins automatically when the timer expires."}</div>
             </section>
           </main>
