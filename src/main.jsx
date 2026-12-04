@@ -514,6 +514,7 @@ function App() {
                   <div className="selectionTeamIdentity"><span className="teamBadge selectionLogo">{team}</span><div><h3>{team}</h3><small>{owner ? (selected ? "Your franchise" : "Selected by " + owner.owner_name) : "Available to claim"}</small></div><span className={owner ? "ownerBoardStatus selected" : "ownerBoardStatus"}>{owner ? "CLAIMED" : "OPEN"}</span></div>
                   <div className="selectionTeamMetrics"><div><small>PURSE LEFT</small><strong>₹{Number(setup.purse).toFixed(2)} Cr</strong></div><div><small>SQUAD SLOTS</small><strong>{setup.squadSlots} / 25</strong></div><div><small>OVERSEAS SLOTS</small><strong>{setup.osSlots} / 8</strong></div></div>
                   {(available || selected) && <button className={selected ? "secondary" : "primary"} disabled={authBusy} onClick={() => { setClaimTeam(team); handleClaimTeam(selected ? null : team); }}>{selected ? "Deselect " + team : "Select " + team}</button>}
+                  {profile.role === "host" && owner && owner.role !== "host" && <button className="danger ownerRemoveButton" disabled={authBusy} onClick={() => removeFranchiseOwner(owner.user_id, team)}>Remove Owner</button>}
                 </article>;
               })}
             </div>
