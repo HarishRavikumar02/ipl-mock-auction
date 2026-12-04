@@ -367,28 +367,6 @@ function App() {
     restartBidTimer();
   }
 
-  function handleSellPlayer() {
-    const setup = teamSetup[bidTeam];
-    const purse = Number(setup.purse);
-    const teamPurchases = purchases.filter((purchase) => purchase.team === bidTeam);
-    const initialSquadFilled = MAX_SQUAD_SIZE - Number(setup.squadSlots || 0);
-    const initialOverseasFilled = MAX_OVERSEAS_SLOTS - Number(setup.osSlots || 0);
-    const squadUsed = initialSquadFilled + teamPurchases.length;
-    const overseasUsed = initialOverseasFilled + teamPurchases.filter((purchase) => !String(purchase.country || "").toLowerCase().includes("india")).length;
-    const costCr = currentBid / 100;
-    const isOverseas = !String(currentPlayer.country || "").toLowerCase().includes("india");
-    if (setup.purse === "" || setup.squadSlots === "" || setup.osSlots === "") {
-      window.alert("Please configure purse, vacant squad slots, and vacant overseas slots for this franchise in Auction Setup.");
-      return;
-    }
-    if (purse < costCr) { window.alert(bidTeam + " does not have enough purse remaining."); return; }
-    if (squadUsed >= MAX_SQUAD_SIZE) { window.alert(bidTeam + " has reached the maximum squad size of 25 players."); return; }
-    if (isOverseas && overseasUsed >= MAX_OVERSEAS_SLOTS) { window.alert(bidTeam + " has reached the maximum of 8 overseas players."); return; }
-    setPurchases((previous) => [...previous, { team: bidTeam, playerId: currentPlayer.id, playerName: currentPlayer.player_name, amountLakh: currentBid, country: currentPlayer.country }]);
-    setTeamSetup((previous) => ({ ...previous, [bidTeam]: { ...previous[bidTeam], purse: (purse - costCr).toFixed(2) } }));
-    handleNextPlayer();
-  }
-
 
 
   if (loading) return <div className="app shell"><div className="loadingCard">Loading auction players…</div></div>;
@@ -460,7 +438,7 @@ function App() {
               <div className="bidBox"><div className="bidLabel">{bidTeam ? "CURRENT BID" : "BASE PRICE / OPENING BID"}</div><div className="amount">{formatBid(currentBid)}</div>{bidTeam ? <><div className="bidBy">Leading franchise</div><div className="bidTeamSelect" style={{ "--team-color": TEAM_COLORS[bidTeam] }}><span className="teamBadge">{bidTeam}</span><span className="leadingFranchise">{bidTeam}</span></div></> : <div className="bidBy">No bids yet</div>}</div>
               {lotResult && <div className={lotResult.status === "SOLD" ? "lotResultBanner lotSold" : "lotResultBanner lotUnsold"}><strong>{lotResult.status === "SOLD" ? "SOLD!" : "UNSOLD"}</strong><span>{lotResult.playerName}{lotResult.status === "SOLD" ? " — " + lotResult.team + " wins at " + formatBid(lotResult.amountLakh) : " — no bids received"}</span><small>Next player in 3 seconds…</small></div>}
               <div className="auctionButtons">{Boolean(profile.franchise) && <button className="primary bidButton" onClick={handleNextBid} disabled={!auctionStarted || !canTeamBid(profile.franchise) || !bidTimer.running || Boolean(lotResult)}>＋ Place Bid · {profile.franchise}</button>}{profile.role === "host" && !auctionStarted && <button className="primary" onClick={() => { const grouped = []; for (const player of players) { const last = grouped[grouped.length - 1]; if (!last || last.set_code !== player.set_code) grouped.push({ set_code: player.set_code, players: [player] }); else last.players.push(player); } const shuffled = grouped.flatMap((group) => { const list = [...group.players]; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; }); setPlayerOrderIds(shuffled.map((player) => player.id)); setCurrentPlayerIndex(0); setCurrentBid(getOpeningBid(shuffled[0]?.reserve_price_lakh || 0)); setBidTeam(""); setLotResult(null); resolvedPlayerIndex.current = -1; setAuctionStarted(true); restartBidTimer(); }}>▶ Start Auction</button>}</div>
-              <div className="auctionFootnote">{!canTeamBid(profile.role === "owner" ? profile.franchise : bidTeam) ? (profile.role === "owner" ? profile.franchise : bidTeam) + " is ineligible to bid for this player: squad capacity is full, overseas limit is full for an overseas player, or setup is incomplete." : syncMessage + ". The highest bidder wins automatically when the timer expires."}</div>
+              <div className="auctionFootnote">{!canTeamBid(profile.franchise || bidTeam) ? (profile.role === "owner" ? profile.franchise : bidTeam) + " is ineligible to bid for this player: squad capacity is full, overseas limit is full for an overseas player, or setup is incomplete." : syncMessage + ". The highest bidder wins automatically when the timer expires."}</div>
             </section>
           </main>
         )}
