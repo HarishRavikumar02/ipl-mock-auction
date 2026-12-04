@@ -62,16 +62,20 @@ begin
   select role, franchise into v_role, v_franchise
   from public.auction_profiles where user_id = auth.uid() for update;
 
-  if v_role = 'host' then raise exception 'Host account cannot claim a franchise'; end if;
+  if v_role not in ('host','owner','player') then
+    raise exception 'This account cannot claim a franchise';
+  end if;
   if v_franchise is not null and v_franchise <> p_franchise then
     raise exception 'This account already represents %', v_franchise;
   end if;
 
+  -- Keep the Host role (and administrative permissions) while assigning a franchise.
   update public.auction_profiles
-  set role = 'owner', franchise = p_franchise
+  set franchise = p_franchise,
+      role = case when role = 'host' then 'host' else 'owner' end
   where user_id = auth.uid();
 
-  return jsonb_build_object('role','owner','franchise',p_franchise);
+  return jsonb_build_object('role',v_role,'franchise',p_franchise);
 end;
 $$;
 
@@ -208,8 +212,33 @@ as $$
          coalesce(nullif(u.raw_user_meta_data->>'display_name',''), nullif(u.raw_user_meta_data->>'name',''), u.email, 'Owner') as owner_name
   from public.auction_profiles ap
   join auth.users u on u.id = ap.user_id
-  where ap.role = 'owner' and ap.franchise is not null
+  where ap.role in ('owner','host') and ap.franchise is not null
   order by ap.franchise;
 $$;
 revoke all on function public.get_franchise_owners() from public;
 grant execute on function public.get_franchise_owners() to authenticated;
+
+
+-- Preload the confirmed auction starting balances and vacant roster slots.
+-- Only initialize an unstarted room; never overwrite an auction already in progress.
+update public.auction_room_state
+set state = jsonb_set(
+  coalesce(state, '{}'::jsonb),
+  '{teamSetup}',
+  '{
+    "CSK":{"purse":"54.50","squadSlots":"5","osSlots":"3"},
+    "MI":{"purse":"38.15","squadSlots":"11","osSlots":"3"},
+    "RCB":{"purse":"20.25","squadSlots":"6","osSlots":"2"},
+    "KKR":{"purse":"50.45","squadSlots":"4","osSlots":"1"},
+    "DC":{"purse":"54.45","squadSlots":"8","osSlots":"3"},
+    "SRH":{"purse":"51.45","squadSlots":"9","osSlots":"3"},
+    "RR":{"purse":"27.05","squadSlots":"6","osSlots":"3"},
+    "PBKS":{"purse":"16.80","squadSlots":"6","osSlots":"3"},
+    "GT":{"purse":"19.40","squadSlots":"2","osSlots":"2"},
+    "LSG":{"purse":"47.50","squadSlots":"9","osSlots":"3"}
+  }'::jsonb,
+  true
+),
+updated_at = now()
+where room_id = 'main'
+  and coalesce((state->>'auctionStarted')::boolean, false) = false;
