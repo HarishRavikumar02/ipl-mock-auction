@@ -65,11 +65,12 @@ begin
   if v_role not in ('host','owner','player') then
     raise exception 'This account cannot claim a franchise';
   end if;
-  if v_franchise is not null and v_franchise <> p_franchise then
-    raise exception 'This account already represents %', v_franchise;
+  -- Permit a team switch only when the destination franchise is not occupied by another account.
+  if exists (select 1 from public.auction_profiles where franchise = p_franchise and user_id <> auth.uid()) then
+    raise exception 'This franchise is already selected by another owner';
   end if;
 
-  -- Keep the Host role (and administrative permissions) while assigning a franchise.
+  -- Unique constraint on franchise makes this reassignment race-safe.
   update public.auction_profiles
   set franchise = p_franchise,
       role = case when role = 'host' then 'host' else 'owner' end
@@ -243,3 +244,51 @@ set state = jsonb_set(
 updated_at = now()
 where room_id = 'main'
   and coalesce((state->>'auctionStarted')::boolean, false) = false;
+
+-- Host-only reset: clear franchise selections while preserving Host account role,
+-- and atomically restore shared auction room to its initial state.
+create or replace function public.reset_auction_room()
+returns jsonb language plpgsql security definer set search_path = public
+as $$
+declare
+  v_role text;
+  v_state jsonb;
+begin
+  select role into v_role from public.auction_profiles where user_id = auth.uid();
+  if v_role <> 'host' then raise exception 'Only the Host can reset the auction'; end if;
+
+  update public.auction_profiles
+  set franchise = null
+  where role in ('owner','host');
+
+  v_state := jsonb_build_object(
+    'teamSetup', '{
+      "CSK":{"purse":"54.50","squadSlots":"5","osSlots":"3"},
+      "MI":{"purse":"38.15","squadSlots":"11","osSlots":"3"},
+      "RCB":{"purse":"20.25","squadSlots":"6","osSlots":"2"},
+      "KKR":{"purse":"50.45","squadSlots":"4","osSlots":"1"},
+      "DC":{"purse":"54.45","squadSlots":"8","osSlots":"3"},
+      "SRH":{"purse":"51.45","squadSlots":"9","osSlots":"3"},
+      "RR":{"purse":"27.05","squadSlots":"6","osSlots":"3"},
+      "PBKS":{"purse":"16.80","squadSlots":"6","osSlots":"3"},
+      "GT":{"purse":"19.40","squadSlots":"2","osSlots":"2"},
+      "LSG":{"purse":"47.50","squadSlots":"9","osSlots":"3"}
+    }'::jsonb,
+    'currentPlayerIndex', 0,
+    'currentBid', 0,
+    'bidTeam', '',
+    'purchases', '[]'::jsonb,
+    'unsoldPlayers', '[]'::jsonb,
+    'bidTimer', '{"durationSeconds":10,"remainingSeconds":10,"deadlineMs":null,"running":false,"paused":false}'::jsonb,
+    'auctionStarted', false,
+    'playerOrderIds', '[]'::jsonb,
+    'lotResult', null
+  );
+
+  update public.auction_room_state set state = v_state, updated_at = now() where room_id = 'main';
+  return v_state;
+end;
+$$;
+revoke all on function public.reset_auction_room() from public;
+grant execute on function public.reset_auction_room() to authenticated;
+
