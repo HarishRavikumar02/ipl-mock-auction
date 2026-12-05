@@ -85,3 +85,56 @@ $$;
 
 grant execute on function public.submit_unsold_selection(jsonb) to authenticated;
 grant execute on function public.get_unsold_selections() to authenticated;
+
+-- Clear selection submissions whenever the Host resets the auction room.
+create or replace function public.reset_auction_room()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role text;
+  v_state jsonb;
+begin
+  select role into v_role from public.auction_profiles where user_id = auth.uid();
+  if v_role <> 'host' then raise exception 'Only the Host can reset the auction'; end if;
+
+  update public.auction_profiles
+  set franchise = null
+  where role in ('owner','host');
+
+  delete from public.auction_unsold_selections;
+
+  v_state := jsonb_build_object(
+    'teamSetup', '{
+      "CSK":{"purse":"54.50","squadSlots":"5","osSlots":"3"},
+      "MI":{"purse":"38.15","squadSlots":"11","osSlots":"3"},
+      "RCB":{"purse":"20.25","squadSlots":"6","osSlots":"2"},
+      "KKR":{"purse":"50.45","squadSlots":"4","osSlots":"1"},
+      "DC":{"purse":"54.45","squadSlots":"8","osSlots":"3"},
+      "SRH":{"purse":"51.45","squadSlots":"9","osSlots":"3"},
+      "RR":{"purse":"27.05","squadSlots":"6","osSlots":"3"},
+      "PBKS":{"purse":"16.80","squadSlots":"6","osSlots":"3"},
+      "GT":{"purse":"19.40","squadSlots":"2","osSlots":"2"},
+      "LSG":{"purse":"47.50","squadSlots":"9","osSlots":"3"}
+    }'::jsonb,
+    'currentPlayerIndex', 0,
+    'currentBid', 0,
+    'bidTeam', '',
+    'purchases', '[]'::jsonb,
+    'unsoldPlayers', '[]'::jsonb,
+    'bidTimer', '{"durationSeconds":10,"remainingSeconds":10,"deadlineMs":null,"running":false,"paused":false}'::jsonb,
+    'auctionStarted', false,
+    'playerOrderIds', '[]'::jsonb,
+    'lotResult', null,
+    'unsoldAuctionStarted', false,
+    'finalUnsoldAuctionPlayers', '[]'::jsonb
+  );
+
+  update public.auction_room_state set state = v_state, updated_at = now() where room_id = 'main';
+  return v_state;
+end;
+$$;
+
+grant execute on function public.reset_auction_room() to authenticated;
