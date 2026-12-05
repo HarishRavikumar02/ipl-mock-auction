@@ -369,7 +369,10 @@ function App() {
     });
   }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds, lotResult, unsoldAuctionStarted, finalUnsoldAuctionPlayers]);
 
-  const auctionPlayers = useMemo(() => playerOrderIds.length === players.length ? playerOrderIds.map((id) => players.find((player) => player.id === id)).filter(Boolean) : players, [playerOrderIds, players]);
+  const auctionPlayers = useMemo(() => {
+    if (unsoldAuctionStarted) return finalUnsoldAuctionPlayers.map((entry) => players.find((player) => String(player.id) === String(entry.playerId))).filter(Boolean);
+    return playerOrderIds.length === players.length ? playerOrderIds.map((id) => players.find((player) => player.id === id)).filter(Boolean) : players;
+  }, [unsoldAuctionStarted, finalUnsoldAuctionPlayers, playerOrderIds, players]);
   // Keep auction state persistent when the Host refreshes.
 
   const currentPlayer = auctionPlayers[currentPlayerIndex];
@@ -484,8 +487,22 @@ function App() {
     const finalList = Array.isArray(data) ? data : [];
     if (!finalList.length && !window.confirm("No franchise selected any players. Start the unsold auction round with an empty player list?")) return;
     setFinalUnsoldAuctionPlayers(finalList);
+    setPlayerOrderIds(finalList.map((entry) => entry.playerId));
+    setCurrentPlayerIndex(0);
+    setCurrentBid(getOpeningBid(players.find((player) => String(player.id) === String(finalList[0]?.playerId))?.reserve_price_lakh || 0));
+    setBidTeam("");
+    setLotResult(null);
+    resolvedPlayerIndex.current = -1;
     setUnsoldAuctionStarted(true);
-    setUnsoldSelectionMessage("Final list created by the database: " + finalList.length + " unique players.");
+    setUnsoldSelectionMessage("Final list created: " + finalList.length + " unique players. Starting live bidding.");
+    if (finalList.length) {
+      const seconds = Math.max(1, Number(bidTimer.durationSeconds || 10));
+      setBidTimer({ durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true, paused: false });
+      setActiveTab("live");
+    } else {
+      setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false, paused: false }));
+      setActiveTab("unsold");
+    }
   }
 
   function skipCurrentPlayer() {
