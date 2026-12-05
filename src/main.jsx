@@ -365,8 +365,9 @@ function App() {
       if (error) {
         lastSyncedJson.current = "";
         setSyncMessage("Sync rejected: " + error.message);
-        if (profile.role === "owner" && /Another owner placed a bid first/i.test(error.message)) {
-          window.alert("Another owner placed bid. Your bid was not accepted; the auction has been refreshed.");
+        if (profile.role === "owner") {
+          // A competing owner may have committed between this click and the RPC.
+          // Refresh silently; the database remains authoritative and stale bids never overwrite it.
           const { data: room } = await supabase.from("auction_room_state").select("state").eq("room_id", "main").maybeSingle();
           if (room?.state) {
             const fresh = room.state;
@@ -378,6 +379,8 @@ function App() {
             if (Array.isArray(fresh.unsoldPlayers)) setUnsoldPlayers(fresh.unsoldPlayers);
             if (fresh.bidTimer) setBidTimer(fresh.bidTimer);
             if (fresh.lotResult !== undefined) setLotResult(fresh.lotResult);
+            if (typeof fresh.auctionStarted === "boolean") setAuctionStarted(fresh.auctionStarted);
+            if (Array.isArray(fresh.playerOrderIds)) setPlayerOrderIds(fresh.playerOrderIds);
           }
         }
       } else {
@@ -718,7 +721,7 @@ function App() {
     const team = profile.franchise;
     // The currently leading franchise cannot raise its own bid.
     if (bidTeam && bidTeam === team) {
-      window.alert("Your franchise is already the leading bidder. Wait for another team to bid before raising the price.");
+      // Ignore repeat clicks from the current leading bidder without interrupting the user.
       return;
     }
     if (!canTeamBid(team)) {
