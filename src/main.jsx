@@ -464,6 +464,13 @@ function App() {
     else if (error) setUnsoldSelectionMessage("Host selection view unavailable: " + error.message + ". Apply supabase/unsold_auction.sql.");
   }
 
+  useEffect(() => {
+    if (profile?.role !== "host" || !auctionComplete || activeTab !== "unsold" || unsoldAuctionStarted) return;
+    refreshUnsoldSelections();
+    const interval = window.setInterval(refreshUnsoldSelections, 3000);
+    return () => window.clearInterval(interval);
+  }, [profile?.role, auctionComplete, activeTab, unsoldAuctionStarted]);
+
   async function startUnsoldAuctionRound() {
     if (profile?.role !== "host" || unsoldAuctionStarted || unsoldSelectionBusy) return;
     setUnsoldSelectionBusy(true);
