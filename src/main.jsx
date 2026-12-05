@@ -76,7 +76,7 @@ function getInitialTeamSquad(team) {
 }
 
 const INITIAL_TEAM_SETUP = {
-  CSK: { purse: "54.50", squadSlots: "5", osSlots: "3" },
+  CSK: { purse: "56.40", squadSlots: "5", osSlots: "3" },
   MI: { purse: "38.15", squadSlots: "11", osSlots: "3" },
   RCB: { purse: "20.25", squadSlots: "6", osSlots: "2" },
   KKR: { purse: "57.60", squadSlots: "20", osSlots: "1" },
