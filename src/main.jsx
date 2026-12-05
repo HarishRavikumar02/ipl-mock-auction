@@ -89,6 +89,13 @@ function App() {
   const [teamSetup, setTeamSetup] = useState(INITIAL_TEAM_SETUP);
   const [purchases, setPurchases] = useState([]);
   const [unsoldPlayers, setUnsoldPlayers] = useState([]);
+  const [unsoldSelectionIds, setUnsoldSelectionIds] = useState([]);
+  const [unsoldSelections, setUnsoldSelections] = useState([]);
+  const [unsoldSelectionBusy, setUnsoldSelectionBusy] = useState(false);
+  const [unsoldSelectionMessage, setUnsoldSelectionMessage] = useState("");
+  const [unsoldAuctionStarted, setUnsoldAuctionStarted] = useState(false);
+  const [finalUnsoldAuctionPlayers, setFinalUnsoldAuctionPlayers] = useState([]);
+
   const [lotResult, setLotResult] = useState(null);
   const [showSetQueue, setShowSetQueue] = useState(false);
   const resolvedPlayerIndex = useRef(-1);
@@ -277,6 +284,9 @@ function App() {
       if (typeof state.bidTeam === "string") setBidTeam(state.bidTeam);
       if (Array.isArray(state.purchases)) setPurchases(state.purchases);
       if (Array.isArray(state.unsoldPlayers)) setUnsoldPlayers(state.unsoldPlayers);
+      if (typeof state.unsoldAuctionStarted === "boolean") setUnsoldAuctionStarted(state.unsoldAuctionStarted);
+      if (Array.isArray(state.finalUnsoldAuctionPlayers)) setFinalUnsoldAuctionPlayers(state.finalUnsoldAuctionPlayers);
+
       if (state.bidTimer) setBidTimer(state.bidTimer);
       if (state.lotResult !== undefined) setLotResult(state.lotResult);
       if (typeof state.auctionStarted === "boolean") setAuctionStarted(state.auctionStarted);
@@ -320,7 +330,7 @@ function App() {
       if (ownerBidRequestHandled.current >= ownerBidRequestCount.current) return;
       ownerBidRequestHandled.current = ownerBidRequestCount.current;
     }
-    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds, lotResult };
+    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds, lotResult, unsoldAuctionStarted, finalUnsoldAuctionPlayers };
     const stateJson = JSON.stringify(state);
     if (profile.role === "host" && stateJson === lastSyncedJson.current) return;
     lastSyncedJson.current = stateJson;
@@ -351,7 +361,7 @@ function App() {
         setSyncMessage("Shared auction room connected");
       }
     });
-  }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds, lotResult]);
+  }, [roomReady, session, profile, teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds, lotResult, unsoldAuctionStarted, finalUnsoldAuctionPlayers]);
 
   const auctionPlayers = useMemo(() => playerOrderIds.length === players.length ? playerOrderIds.map((id) => players.find((player) => player.id === id)).filter(Boolean) : players, [playerOrderIds, players]);
   // Keep auction state persistent when the Host refreshes.
@@ -413,6 +423,12 @@ function App() {
     setBidTeam("");
     setPurchases([]);
     setUnsoldPlayers([]);
+    setUnsoldSelectionIds([]);
+    setUnsoldSelections([]);
+    setUnsoldAuctionStarted(false);
+    setFinalUnsoldAuctionPlayers([]);
+    setUnsoldSelectionMessage("");
+
     setLotResult(null);
     setPlayerOrderIds([]);
     setAuctionStarted(false);
@@ -420,6 +436,47 @@ function App() {
     setActiveTab("live");
     setSyncMessage("New auction reset; waiting for Host to start");
   }
+
+
+  async function submitUnsoldSelection() {
+    if (profile?.role !== "owner" || !profile.franchise || unsoldSelectionBusy) return;
+    setUnsoldSelectionBusy(true);
+    setUnsoldSelectionMessage("");
+    const { data, error } = await supabase.rpc("submit_unsold_selection", { p_player_ids: unsoldSelectionIds });
+    setUnsoldSelectionBusy(false);
+    if (error) {
+      setUnsoldSelectionMessage("Submission failed: " + error.message + ". Apply supabase/unsold_auction.sql in Supabase SQL Editor.");
+      return;
+    }
+    setUnsoldSelectionMessage("Selection submitted for " + profile.franchise + " (" + unsoldSelectionIds.length + " players).");
+  }
+
+  async function refreshUnsoldSelections() {
+    if (profile?.role !== "host") return;
+    const { data, error } = await supabase.rpc("get_unsold_selections");
+    if (!error && Array.isArray(data)) setUnsoldSelections(data);
+    else if (error) setUnsoldSelectionMessage("Host selection view unavailable: " + error.message + ". Apply supabase/unsold_auction.sql.");
+  }
+
+  function startUnsoldAuctionRound() {
+    if (profile?.role !== "host" || unsoldAuctionStarted) return;
+    const pickedIds = new Set(unsoldSelections.flatMap((entry) => Array.isArray(entry.selected_player_ids) ? entry.selected_player_ids.map(String) : []));
+    const byId = new Map(unsoldPlayers.map((player) => [String(player.playerId), player]));
+    const finalList = [...pickedIds].map((id) => byId.get(id)).filter(Boolean);
+    if (!finalList.length) {
+      if (!window.confirm("No franchise selected any players. Start the unsold auction round with an empty player list?")) return;
+    }
+    setFinalUnsoldAuctionPlayers(finalList);
+    setUnsoldAuctionStarted(true);
+    setUnsoldSelectionMessage("Final list created: " + finalList.length + " unique players.");
+  }
+
+  useEffect(() => {
+    if (profile?.role !== "host" || !session || !auctionComplete || unsoldAuctionStarted) return;
+    refreshUnsoldSelections();
+    const interval = window.setInterval(refreshUnsoldSelections, 5000);
+    return () => window.clearInterval(interval);
+  }, [profile, session, auctionComplete, unsoldAuctionStarted]);
 
   function skipCurrentPlayer() {
     if (profile?.role !== "host" || !auctionStarted || !currentPlayer || lotResult) return;
@@ -720,7 +777,45 @@ function App() {
           </main>
         )}
 
-        {session && auctionStarted && activeTab === "unsold" && (
+        
+        {session && auctionStarted && activeTab === "unsold" && auctionComplete && !unsoldAuctionStarted && (
+          <main>
+            <section className="panel unsoldSelectionPanel">
+              <div className="sectionHead"><div><p className="eyebrow">UNSOLD AUCTION ROUND</p><h1>Team Player Selection</h1><p className="muted">Each franchise may select up to 10 players from the unsold list. Participation is optional; teams can submit zero players.</p></div><div className="pill">{unsoldPlayers.length} AVAILABLE</div></div>
+              {profile?.role === "owner" && profile.franchise && (
+                <div className="unsoldOwnerSelection">
+                  <h3>{profile.franchise} · Choose up to 10 players</h3>
+                  <div className="unsoldPlayersList">
+                    {unsoldPlayers.map((player) => {
+                      const id = String(player.playerId);
+                      const checked = unsoldSelectionIds.includes(id);
+                      return <label className="unsoldPlayerRow unsoldSelectRow" key={id}>
+                        <div><strong>{player.playerName}</strong><small>{player.country || "Country unavailable"} · Base price {formatBid(player.reservePriceLakh)}</small></div>
+                        <input type="checkbox" checked={checked} disabled={!checked && unsoldSelectionIds.length >= 10 || unsoldSelectionBusy} onChange={(event) => setUnsoldSelectionIds((previous) => event.target.checked ? [...previous, id] : previous.filter((item) => item !== id))}/>
+                      </label>;
+                    })}
+                  </div>
+                  <p className="muted">{unsoldSelectionIds.length}/10 selected. You may leave the selection empty to skip this round.</p>
+                  <button className="primary" disabled={unsoldSelectionBusy} onClick={submitUnsoldSelection}>{unsoldSelectionBusy ? "Submitting…" : "Submit " + unsoldSelectionIds.length + " Selections"}</button>
+                </div>
+              )}
+              {profile?.role === "host" && (
+                <div className="unsoldHostSelection">
+                  <h3>Franchise submissions · {unsoldSelections.length}</h3>
+                  {unsoldSelections.length ? <div className="unsoldPlayersList">{unsoldSelections.map((entry) => <div className="unsoldPlayerRow" key={entry.franchise}><div><strong>{entry.franchise}</strong><small>{Array.isArray(entry.selected_player_ids) ? entry.selected_player_ids.length : 0} players submitted</small></div><span>SUBMITTED</span></div>) : <p className="unsoldEmpty">No submissions yet. Owners may submit their selections or opt out.</p>}
+                  <button className="primary" disabled={unsoldSelectionBusy} onClick={startUnsoldAuctionRound}>▶ Start Unsold Auction</button>
+                </div>
+              )}
+              {unsoldSelectionMessage && <p className="auctionFootnote">{unsoldSelectionMessage}</p>}
+            </section>
+          </main>
+        )}
+        {session && auctionStarted && activeTab === "unsold" && auctionComplete && unsoldAuctionStarted && (
+          <main><section className="panel"><div className="sectionHead"><div><p className="eyebrow">FINAL UNSOLD AUCTION LIST</p><h1>Unsold Auction Players</h1><p className="muted">Host created list with duplicate player IDs removed.</p></div><div className="pill">{finalUnsoldAuctionPlayers.length} PLAYERS</div></div>
+          {finalUnsoldAuctionPlayers.length ? <div className="unsoldPlayersList">{finalUnsoldAuctionPlayers.map((player) => <div className="unsoldPlayerRow" key={player.playerId}><div><strong>{player.playerName}</strong><small>{player.country || "Country unavailable"} · Base price {formatBid(player.reservePriceLakh)}</small></div><span>READY</span></div>)}</div> : <p className="unsoldEmpty">No players were selected for this round.</p>}
+          </section></main>
+        )}
+{session && auctionStarted && activeTab === "unsold" && (
           <main>
             <section className="panel">
               <div className="sectionHead"><div><p className="eyebrow">LOT RESULTS</p><h1>Unsold Players</h1><p className="muted">Players with no bids at timer expiry are listed here.</p></div><div className="pill">{unsoldPlayers.length} UNSOLD</div></div>
