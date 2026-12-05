@@ -710,7 +710,7 @@ function App() {
 
   if (loading) return <div className="app shell"><div className="loadingCard">Loading auction players…</div></div>;
   if (error) return <div className="app shell"><div className="errorCard"><h2>Error loading players</h2><p>{error}</p></div></div>;
-  if (!currentPlayer && !auctionComplete) return <div className="app shell">No players found in Supabase.</div>;
+  if (!currentPlayer && !auctionComplete) return <div className="app"><div className="shell"><header className="appHeader"><div className="brand">IPL <span>MOCK AUCTION</span> 2027</div><div className="sub">THE AUCTION ROOM <span className="headerDot">●</span> LIVE MANAGEMENT CONSOLE</div></header><section className="panel"><h2>Unable to load the current auction player</h2><p className="muted">The auction state may be stuck. The Host can reset the auction room and return to the beginning.</p>{session && profile?.role === "host" && <button className="danger resetAuctionButton" disabled={authBusy} onClick={resetAuction}>↻ RESET EVERYTHING & RETURN TO START</button>}</section></div></div>;
 
   return (
     <div className="app">
@@ -719,6 +719,7 @@ function App() {
           <div className="brand">IPL <span>MOCK AUCTION</span> 2027</div>
           <div className="sub">THE AUCTION ROOM <span className="headerDot">●</span> LIVE MANAGEMENT CONSOLE</div>
           <div className="headerMeta"><span className="liveIndicator"></span> AUCTION CONTROL <span className="metaDivider">/</span> {players.length} PLAYERS DATABASE</div>
+          {session && profile?.role === "host" && <div className="headerMeta"><button className="danger resetAuctionButton" disabled={authBusy} onClick={resetAuction}>↻ RESET EVERYTHING & RETURN TO START</button></div>}
         </header>
 
 
