@@ -521,7 +521,6 @@ function App() {
     const setCode = currentPlayer.set_code; let setEndIndex = currentPlayerIndex;
     while (setEndIndex + 1 < auctionPlayers.length && auctionPlayers[setEndIndex + 1].set_code === setCode) setEndIndex += 1;
     const skipped = auctionPlayers.slice(currentPlayerIndex, setEndIndex + 1);
-    if (!window.confirm("Skip Set " + setCode + "? " + skipped.length + " remaining player(s) in this set will be marked UNSOLD.")) return;
     setUnsoldPlayers((previous) => { const ids = new Set(previous.map((player) => player.playerId)); return [...previous, ...skipped.filter((player) => !ids.has(player.id)).map((player) => ({ playerId: player.id, playerName: player.player_name, country: player.country, reservePriceLakh: player.reserve_price_lakh }))]; });
     setLotResult(null); setBidTeam(""); setShowSetQueue(false); resolvedPlayerIndex.current = setEndIndex;
     const nextIndex = setEndIndex + 1;
