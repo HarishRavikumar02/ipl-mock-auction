@@ -138,3 +138,39 @@ end;
 $$;
 
 grant execute on function public.reset_auction_room() to authenticated;
+
+-- Host-side finalization: combine all franchise submissions and deduplicate player IDs in the database.
+create or replace function public.create_unsold_auction_list()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_unsold jsonb;
+  v_selected_ids text[];
+  v_final_list jsonb;
+begin
+  if not exists (select 1 from public.auction_profiles where user_id = auth.uid() and role = 'host') then
+    raise exception 'Only the Host can create the final unsold auction list';
+  end if;
+
+  select state->'unsoldPlayers' into v_unsold
+    from public.auction_room_state where room_id = 'main';
+  if v_unsold is null then raise exception 'Unsold player list is not available'; end if;
+
+  select coalesce(array_agg(distinct selected_id), array[]::text[])
+    into v_selected_ids
+  from public.auction_unsold_selections selections
+  cross join lateral jsonb_array_elements_text(selections.selected_player_ids) as selected(selected_id);
+
+  select coalesce(jsonb_agg(item order by item_order), '[]'::jsonb)
+    into v_final_list
+  from jsonb_array_elements(v_unsold) with ordinality as unsold(item, item_order)
+  where item->>'playerId' = any(v_selected_ids);
+
+  return v_final_list;
+end;
+$$;
+
+grant execute on function public.create_unsold_auction_list() to authenticated;
