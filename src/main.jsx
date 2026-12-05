@@ -54,6 +54,13 @@ const INITIAL_TEAM_SQUADS = {
     ["Arshdeep Singh", 1800], ["Jasprit Bumrah", 1800], ["Raghu Sharma", 30], ["Sameer Rizvi", 100],
     ["Smaran Ravichandran", 30], ["Akeal Hosein", 200, true]
   ],
+  RR: [
+    ["Yashasvi Jaiswal", 1800], ["Riyan Parag", 1400], ["Dhruv Jurel", 1400], ["Ravindra Jadeja", 1400],
+    ["Jofra Archer", 1250, true], ["Mohammed Shami", 800], ["Ravi Bishnoi", 720], ["Sandeep Sharma", 400],
+    ["Nandre Burger", 350, true], ["Dasun Shanaka", 200, true], ["Vaibhav Sooryavanshi", 110], ["Donovan Ferreira", 100, true],
+    ["Sushant Mishra", 90], ["Shubham Dubey", 80], ["Manimaran Siddharth", 75], ["Aman Rao Perala", 30],
+    ["Brijesh Sharma", 30], ["Lhuan-dre Pretorius", 30, true], ["Yash Raj Punja", 30]
+  ],
   PBKS: [
     ["Shreyas Iyer", 2675], ["Hardik Pandya", 1800], ["Yuzvendra Chahal", 1800], ["Cameron Green", 1260, true],
     ["Shashank Singh", 550], ["Prasidh Krishna", 500], ["Ben Dwarshuis", 440, true], ["Prabhsimran Singh", 400],
