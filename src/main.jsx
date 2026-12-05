@@ -35,6 +35,13 @@ const INITIAL_TEAM_SQUADS = {
     ["Rasikh Dar Salman", 600], ["Suyash Sharma", 260], ["Vicky Ostwal", 30], ["Abhinandan Singh", 30],
     ["Kanishk Chouhan", 30], ["Yash Dayal", 500], ["Arshin Kuralani", 30]
   ],
+  DC: [
+    ["Axar Patel", 1650], ["Prithvi Shaw", 75], ["Devdutt Padikkal", 200], ["Jitesh Sharma", 800],
+    ["Will Jacks", 525, true], ["Tristan Stubbs", 1000, true], ["Abdul Samad", 210], ["Ashutosh Sharma", 380],
+    ["Auqib Nabi", 840], ["Mukesh Kumar", 800], ["Vipraj Nigam", 50], ["Tripurana Vijay", 30],
+    ["Zeeshan Ansari", 40], ["Akshit Raghuvanshi", 110], ["Lungi Ngidi", 200, true], ["Quinton de Kock", 100, true],
+    ["Jacob Duffy", 200, true]
+  ],
   MI: [
     ["Rohit Sharma", 1630], ["Surya Kumar Yadav", 1635], ["Tilak Varma", 800], ["Ryan Rickleton", 100, true],
     ["Naman dhir", 525], ["Sherfane Rutherford", 260, true], ["Mitchell Santner", 200, true], ["Corbin Bosch", 75, true],
