@@ -458,25 +458,22 @@ function App() {
     else if (error) setUnsoldSelectionMessage("Host selection view unavailable: " + error.message + ". Apply supabase/unsold_auction.sql.");
   }
 
-  function startUnsoldAuctionRound() {
-    if (profile?.role !== "host" || unsoldAuctionStarted) return;
-    const pickedIds = new Set(unsoldSelections.flatMap((entry) => Array.isArray(entry.selected_player_ids) ? entry.selected_player_ids.map(String) : []));
-    const byId = new Map(unsoldPlayers.map((player) => [String(player.playerId), player]));
-    const finalList = [...pickedIds].map((id) => byId.get(id)).filter(Boolean);
-    if (!finalList.length) {
-      if (!window.confirm("No franchise selected any players. Start the unsold auction round with an empty player list?")) return;
+  async function startUnsoldAuctionRound() {
+    if (profile?.role !== "host" || unsoldAuctionStarted || unsoldSelectionBusy) return;
+    setUnsoldSelectionBusy(true);
+    setUnsoldSelectionMessage("");
+    const { data, error } = await supabase.rpc("create_unsold_auction_list");
+    setUnsoldSelectionBusy(false);
+    if (error) {
+      setUnsoldSelectionMessage("Final list creation failed: " + error.message + ". Apply supabase/unsold_auction.sql in Supabase SQL Editor.");
+      return;
     }
+    const finalList = Array.isArray(data) ? data : [];
+    if (!finalList.length && !window.confirm("No franchise selected any players. Start the unsold auction round with an empty player list?")) return;
     setFinalUnsoldAuctionPlayers(finalList);
     setUnsoldAuctionStarted(true);
-    setUnsoldSelectionMessage("Final list created: " + finalList.length + " unique players.");
+    setUnsoldSelectionMessage("Final list created by the database: " + finalList.length + " unique players.");
   }
-
-  useEffect(() => {
-    if (profile?.role !== "host" || !session || !auctionComplete || unsoldAuctionStarted) return;
-    refreshUnsoldSelections();
-    const interval = window.setInterval(refreshUnsoldSelections, 5000);
-    return () => window.clearInterval(interval);
-  }, [profile, session, auctionComplete, unsoldAuctionStarted]);
 
   function skipCurrentPlayer() {
     if (profile?.role !== "host" || !auctionStarted || !currentPlayer || lotResult) return;
