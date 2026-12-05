@@ -799,7 +799,7 @@ function App() {
               {profile?.role === "host" && (
                 <div className="unsoldHostSelection">
                   <h3>Franchise submissions · {unsoldSelections.length}</h3>
-                  {unsoldSelections.length ? <div className="unsoldPlayersList">{unsoldSelections.map((entry) => <div className="unsoldPlayerRow" key={entry.franchise}><div><strong>{entry.franchise}</strong><small>{Array.isArray(entry.selected_player_ids) ? entry.selected_player_ids.length : 0} players submitted</small></div><span>SUBMITTED</span></div>) : <p className="unsoldEmpty">No submissions yet. Owners may submit their selections or opt out.</p>}
+                  {unsoldSelections.length ? <div className="unsoldPlayersList">{unsoldSelections.map((entry) => <div className="unsoldPlayerRow" key={entry.franchise}><div><strong>{entry.franchise}</strong><small>{Array.isArray(entry.selected_player_ids) ? entry.selected_player_ids.length : 0} players submitted</small></div><span>SUBMITTED</span></div>)}</div> : <p className="unsoldEmpty">No submissions yet. Owners may submit their selections or opt out.</p>}
                   <button className="primary" disabled={unsoldSelectionBusy} onClick={startUnsoldAuctionRound}>▶ Start Unsold Auction</button>
                 </div>
               )}
