@@ -473,7 +473,7 @@ function App() {
         setBidTeam("");
         const seconds = Math.max(1, Number(bidTimer.durationSeconds || 10));
         setBidTimer({ durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true, paused: false });
-      } else setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false }));
+      } else { setCurrentPlayerIndex(auctionPlayers.length); setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false, paused: false })); }
     }, 3000);
     return () => window.clearTimeout(timeout);
   }, [profile, auctionStarted, lotResult, currentPlayerIndex, auctionPlayers, bidTimer.durationSeconds]);
