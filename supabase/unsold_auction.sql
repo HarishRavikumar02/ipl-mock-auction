@@ -173,4 +173,9 @@ begin
 end;
 $$;
 
+revoke all on function public.submit_unsold_selection(jsonb) from public, anon;
+revoke all on function public.get_unsold_selections() from public, anon;
+revoke all on function public.create_unsold_auction_list() from public, anon;
+revoke all on function public.reset_auction_room() from public, anon;
+
 grant execute on function public.create_unsold_auction_list() to authenticated;
