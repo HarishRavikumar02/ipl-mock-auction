@@ -34,8 +34,14 @@ begin
   if v_uid is null then raise exception 'Sign in to submit unsold selections'; end if;
   select role, franchise into v_role, v_franchise
     from public.auction_profiles where user_id = v_uid;
-  if v_role <> 'owner' or v_franchise is null then
-    raise exception 'Only a franchise owner with a selected team can submit selections';
+  if v_role not in ('owner', 'host') then
+    raise exception 'Only a franchise owner or Host participant can submit selections';
+  end if;
+  if v_role = 'owner' and v_franchise is null then
+    raise exception 'Franchise owner must claim a team before submitting selections';
+  end if;
+  if v_role = 'host' and v_franchise is null then
+    v_franchise := 'HOST';
   end if;
   if jsonb_typeof(p_player_ids) <> 'array' then
     raise exception 'Selections must be a JSON array';
