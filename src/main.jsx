@@ -439,7 +439,7 @@ function App() {
 
 
   async function submitUnsoldSelection() {
-    if (profile?.role !== "owner" || !profile.franchise || unsoldSelectionBusy) return;
+    if (!["owner", "host"].includes(profile?.role) || (profile.role === "owner" && !profile.franchise) || unsoldSelectionBusy) return;
     setUnsoldSelectionBusy(true);
     setUnsoldSelectionMessage("");
     const { data, error } = await supabase.rpc("submit_unsold_selection", { p_player_ids: unsoldSelectionIds });
@@ -448,7 +448,7 @@ function App() {
       setUnsoldSelectionMessage("Submission failed: " + error.message + ". Apply supabase/unsold_auction.sql in Supabase SQL Editor.");
       return;
     }
-    setUnsoldSelectionMessage("Selection submitted for " + profile.franchise + " (" + unsoldSelectionIds.length + " players).");
+    setUnsoldSelectionMessage("Selection submitted for " + (profile.franchise || "Host participant") + " (" + unsoldSelectionIds.length + " players).");
   }
 
   async function refreshUnsoldSelections() {
@@ -779,9 +779,9 @@ function App() {
           <main>
             <section className="panel unsoldSelectionPanel">
               <div className="sectionHead"><div><p className="eyebrow">UNSOLD AUCTION ROUND</p><h1>Team Player Selection</h1><p className="muted">Each franchise may select up to 10 players from the unsold list. Participation is optional; teams can submit zero players.</p></div><div className="pill">{unsoldPlayers.length} AVAILABLE</div></div>
-              {profile?.role === "owner" && profile.franchise && (
+              {(["owner", "host"].includes(profile?.role)) && (
                 <div className="unsoldOwnerSelection">
-                  <h3>{profile.franchise} · Choose up to 10 players</h3>
+                  <h3>{profile.franchise || "HOST PARTICIPANT"} · Choose up to 10 players</h3>
                   <div className="unsoldPlayersList">
                     {unsoldPlayers.map((player) => {
                       const id = String(player.playerId);
