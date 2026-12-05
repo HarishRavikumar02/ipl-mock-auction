@@ -53,6 +53,20 @@ const INITIAL_TEAM_SQUADS = {
     ["Naman dhir", 525], ["Sherfane Rutherford", 260, true], ["Mitchell Santner", 200, true], ["Corbin Bosch", 75, true],
     ["Arshdeep Singh", 1800], ["Jasprit Bumrah", 1800], ["Raghu Sharma", 30], ["Sameer Rizvi", 100],
     ["Smaran Ravichandran", 30], ["Akeal Hosein", 200, true]
+  ],
+  PBKS: [
+    ["Shreyas Iyer", 2675], ["Hardik Pandya", 1800], ["Yuzvendra Chahal", 1800], ["Cameron Green", 1260, true],
+    ["Shashank Singh", 550], ["Prasidh Krishna", 500], ["Ben Dwarshuis", 440, true], ["Prabhsimran Singh", 400],
+    ["Priyansh Arya", 380], ["Cooper Connolly", 300, true], ["T. Natarajan", 250], ["Azmatullah Omarzai", 240, true],
+    ["Vyshak Vijaykumar", 180], ["Yash Thakur", 160], ["Harpreet Brar", 150], ["Vishnu Vinod", 95],
+    ["Xavier Bartlett", 80, true], ["Harnoor Pannu", 30], ["Musheer Khan", 30]
+  ],
+  KKR: [
+    ["Varun Chakravarthy", 1200], ["Angkrish Raghuvanshi", 300], ["Finn Allen", 200, true], ["Vaibhav Arora", 180],
+    ["Tim Seifert", 150, true], ["Manish Pandey", 75], ["Prashant Solanki", 30], ["Sarthak Ranjan", 30],
+    ["Saurabh Dubey", 30], ["Kartik Sharma", 720], ["Gurjapneet Singh", 110], ["Pat Cummins", 1500, true],
+    ["Aniket Verma", 30], ["David Miller", 200, true], ["Marcus Stoinis", 700, true], ["Sai Kishore", 200],
+    ["Ruturaj Gaikwad", 1200], ["Jack Edwards", 150, true], ["Brydon Carse", 75, true], ["Ashwani Kumar", 200]
   ]
 };
 function getInitialTeamSquad(team) {
@@ -65,7 +79,7 @@ const INITIAL_TEAM_SETUP = {
   CSK: { purse: "54.50", squadSlots: "5", osSlots: "3" },
   MI: { purse: "38.15", squadSlots: "11", osSlots: "3" },
   RCB: { purse: "20.25", squadSlots: "6", osSlots: "2" },
-  KKR: { purse: "50.45", squadSlots: "4", osSlots: "1" },
+  KKR: { purse: "57.60", squadSlots: "20", osSlots: "1" },
   DC: { purse: "54.45", squadSlots: "8", osSlots: "3" },
   SRH: { purse: "51.45", squadSlots: "9", osSlots: "3" },
   RR: { purse: "27.05", squadSlots: "6", osSlots: "3" },
