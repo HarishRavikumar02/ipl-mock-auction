@@ -42,6 +42,12 @@ const INITIAL_TEAM_SQUADS = {
     ["Zeeshan Ansari", 40], ["Akshit Raghuvanshi", 110], ["Lungi Ngidi", 200, true], ["Quinton de Kock", 100, true],
     ["Jacob Duffy", 200, true]
   ],
+  SRH: [
+    ["Heinrich Klassen", 2300, true], ["Ishan Kishan", 1400], ["Sunil Narine", 1200, true], ["Abhishek Sharma", 1400],
+    ["NKR", 600], ["Khaleel Ahmed", 480], ["Nathan Ellis", 200, true], ["Eshan Malinga", 120, true],
+    ["Salil Arora", 150], ["Raj Angad Bawa", 30], ["Harsh Dubey", 30], ["Praful Hinge", 30],
+    ["Sakib Hussain", 30], ["Shivang Kumar", 30], ["Krains Fuletra", 30], ["Rovman Powell", 75, true]
+  ],
   MI: [
     ["Rohit Sharma", 1630], ["Surya Kumar Yadav", 1635], ["Tilak Varma", 800], ["Ryan Rickleton", 100, true],
     ["Naman dhir", 525], ["Sherfane Rutherford", 260, true], ["Mitchell Santner", 200, true], ["Corbin Bosch", 75, true],
