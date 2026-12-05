@@ -381,6 +381,32 @@ function App() {
             if (fresh.lotResult !== undefined) setLotResult(fresh.lotResult);
             if (typeof fresh.auctionStarted === "boolean") setAuctionStarted(fresh.auctionStarted);
             if (Array.isArray(fresh.playerOrderIds)) setPlayerOrderIds(fresh.playerOrderIds);
+
+            // If another team won the race to submit, rebase this click on the
+            // latest room snapshot and retry once instead of silently dropping it.
+            const isRaceError = /Bid is stale|Another owner placed a bid first/i.test(error.message);
+            const samePlayer = fresh.currentPlayerIndex === currentPlayerIndex;
+            const roomStillBidding = !fresh.lotResult && fresh.auctionStarted;
+            const notAlreadyLeading = fresh.bidTeam !== profile.franchise;
+            if (isRaceError && samePlayer && roomStillBidding && notAlreadyLeading) {
+              const rebasedBid = fresh.bidTeam ? getNextBid(Number(fresh.currentBid)) : Number(fresh.currentBid);
+              const rebasedState = { ...fresh, currentBid: rebasedBid, bidTeam: profile.franchise };
+              const retry = await supabase.rpc("sync_auction_room_state", { p_state: rebasedState });
+              if (!retry.error && retry.data) {
+                if (Number.isFinite(retry.data.currentBid)) setCurrentBid(Number(retry.data.currentBid));
+                if (typeof retry.data.bidTeam === "string") setBidTeam(retry.data.bidTeam);
+                if (retry.data.bidTimer) setBidTimer(retry.data.bidTimer);
+                setSyncMessage("Bid accepted · Shared auction room connected");
+              } else {
+                // A further concurrent click may have arrived; refresh to show the
+                // committed leading bid and avoid a popup or stale local price.
+                const { data: latestRoom } = await supabase.from("auction_room_state").select("state").eq("room_id", "main").maybeSingle();
+                const latest = latestRoom?.state;
+                if (latest && Number.isFinite(latest.currentBid)) setCurrentBid(Number(latest.currentBid));
+                if (latest && typeof latest.bidTeam === "string") setBidTeam(latest.bidTeam);
+                if (latest?.bidTimer) setBidTimer(latest.bidTimer);
+              }
+            }
           }
         }
       } else {
