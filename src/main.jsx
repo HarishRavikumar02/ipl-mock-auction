@@ -28,6 +28,13 @@ const INITIAL_TEAM_SQUADS = {
     ["Risabh Pant", 750], ["Suryansh Shedge", 30], ["Shivam Dube", 800], ["Ramandeep Singh", 200],
     ["Kyle Jamieson", 200, true], ["Harshal Patel", 400], ["Jayanth Yadav", 75]
   ],
+  RCB: [
+    ["Virat Kohli", 2100], ["Rajat Patidar", 1100], ["Phil Salt", 1150, true], ["KL Rahul", 1200],
+    ["Bhuvneshwar Kumar", 1075], ["Josh Hazlewood", 1250, true], ["Krunal Pandya", 575], ["Mukul Choudhary", 260],
+    ["Dewald Brevis", 200, true], ["Romario Shepherd", 150, true], ["Nuwan Thushara", 160, true], ["Jordan Cox", 75, true],
+    ["Rasikh Dar Salman", 600], ["Suyash Sharma", 260], ["Vicky Ostwal", 30], ["Abhinandan Singh", 30],
+    ["Kanishk Chouhan", 30], ["Yash Dayal", 500], ["Arshin Kuralani", 30]
+  ],
   MI: [
     ["Rohit Sharma", 1630], ["Surya Kumar Yadav", 1635], ["Tilak Varma", 800], ["Ryan Rickleton", 100, true],
     ["Naman dhir", 525], ["Sherfane Rutherford", 260, true], ["Mitchell Santner", 200, true], ["Corbin Bosch", 75, true],
