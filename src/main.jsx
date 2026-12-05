@@ -76,6 +76,7 @@ function App() {
   const [purchases, setPurchases] = useState([]);
   const [unsoldPlayers, setUnsoldPlayers] = useState([]);
   const [lotResult, setLotResult] = useState(null);
+  const [showSetQueue, setShowSetQueue] = useState(false);
   const resolvedPlayerIndex = useRef(-1);
   const [bidTimer, setBidTimer] = useState({ durationSeconds: 10, remainingSeconds: 10, deadlineMs: null, running: false, paused: false });
   const [auctionStarted, setAuctionStarted] = useState(false);
@@ -342,6 +343,8 @@ function App() {
   // Keep auction state persistent when the Host refreshes.
 
   const currentPlayer = auctionPlayers[currentPlayerIndex];
+  const auctionComplete = auctionStarted && currentPlayerIndex >= auctionPlayers.length;
+  const currentSetPlayersRemaining = currentPlayer ? auctionPlayers.slice(currentPlayerIndex + 1).filter((player) => player.set_code === currentPlayer.set_code) : [];
 
   useEffect(() => {
     const interval = window.setInterval(() => setTimerNow(Date.now()), 250);
@@ -415,7 +418,7 @@ function App() {
     setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false, paused: false }));
   }
 
-  function toggleAuctionPause() {
+  function skipCurrentSet() {\n    if (profile?.role !== "host" || !auctionStarted || !currentPlayer || lotResult) return;\n    const setCode = currentPlayer.set_code; let setEndIndex = currentPlayerIndex;\n    while (setEndIndex + 1 < auctionPlayers.length && auctionPlayers[setEndIndex + 1].set_code === setCode) setEndIndex += 1;\n    const skipped = auctionPlayers.slice(currentPlayerIndex, setEndIndex + 1);\n    if (!window.confirm("Skip Set " + setCode + "? " + skipped.length + " remaining player(s) in this set will be marked UNSOLD.")) return;\n    setUnsoldPlayers((previous) => { const ids = new Set(previous.map((player) => player.playerId)); return [...previous, ...skipped.filter((player) => !ids.has(player.id)).map((player) => ({ playerId: player.id, playerName: player.player_name, country: player.country, reservePriceLakh: player.reserve_price_lakh }))]; });\n    setLotResult(null); setBidTeam(""); setShowSetQueue(false); resolvedPlayerIndex.current = setEndIndex;\n    const nextIndex = setEndIndex + 1;\n    if (nextIndex < auctionPlayers.length) { setCurrentPlayerIndex(nextIndex); setCurrentBid(getOpeningBid(auctionPlayers[nextIndex].reserve_price_lakh)); const seconds = Math.max(1, Number(bidTimer.durationSeconds || 10)); setBidTimer({ durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true, paused: false }); }\n    else { setCurrentPlayerIndex(auctionPlayers.length); setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false, paused: false })); }\n  }\n\n  function toggleAuctionPause() {
     if (profile?.role !== "host") return;
     if (bidTimer.running) {
       setBidTimer((previous) => ({ ...previous, remainingSeconds: timerRemaining, deadlineMs: null, running: false, paused: true }));
@@ -596,7 +599,7 @@ function App() {
 
   if (loading) return <div className="app shell"><div className="loadingCard">Loading auction players…</div></div>;
   if (error) return <div className="app shell"><div className="errorCard"><h2>Error loading players</h2><p>{error}</p></div></div>;
-  if (!currentPlayer) return <div className="app shell">No players found in Supabase.</div>;
+  if (!currentPlayer && !auctionComplete) return <div className="app shell">No players found in Supabase.</div>;
 
   return (
     <div className="app">
@@ -676,25 +679,17 @@ function App() {
 
         {session && auctionStarted && activeTab === "live" && profile && (
           <main>
+            {auctionComplete ? <section className="panel livePanel"><p className="eyebrow">MAIN AUCTION COMPLETE</p><h1>All {players.length} Players Have Been Auctioned</h1><p className="muted">The main auction has finished. Review the unsold list and proceed with the unsold auction round.</p><div className="auctionButtons"><button className="primary" onClick={() => setActiveTab("unsold")}>View Unsold Auction Round · {unsoldPlayers.length} Players</button><button className="secondary" onClick={() => setActiveTab("teams")}>Team Overview</button></div></section> : currentPlayer && (
             <section className="panel livePanel">
               <div className="sectionHead"><div><p className="eyebrow">LIVE PLAYER NOMINATION</p><h1>On the Auction Block</h1><p className="muted">Player {currentPlayerIndex + 1} of {players.length} · Set {currentPlayer.set_code}</p></div><div className="pill livePill"><span className="liveIndicator"></span> LIVE BIDDING</div></div>
-              <div className="playerCard" style={{ "--team-color": TEAM_COLORS[bidTeam] }}>
-                <div className="playerPhoto">{(currentPlayer.player_name || "PL").split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase()}</div>
-                <div className="playerInfo"><span className="playerTag">{currentPlayer.specialization || "PLAYER"} · {currentPlayer.country || "COUNTRY"}</span><h2>{currentPlayer.player_name}</h2><p>{currentPlayer.country} <span className="bulletSep">•</span> {currentPlayer.specialization} <span className="bulletSep">•</span> Age {currentPlayer.age || "—"}</p><div className="basePrice">BASE PRICE <strong>{formatBid(currentPlayer.reserve_price_lakh)}</strong></div></div>
-              </div>
-              <div className="bidTimerPanel">
-                <div className="bidTimerHeader"><span className="bidLabel">BIDDING TIMER</span><strong className={timerRemaining <= 10 ? "timerUrgent" : ""}>{String(Math.floor(timerRemaining / 60)).padStart(2, "0")}:{String(timerRemaining % 60).padStart(2, "0")}</strong><span className="timerState">{bidTimer.running ? (timerRemaining === 0 ? "TIME UP" : "RUNNING") : "PAUSED"}</span></div>
-                <div className="bidTimerControls">
-                  {profile.role === "host" && <><div className="timerPresetGroup" aria-label="Choose auction timer duration">{[5, 10, 15, 20].map((seconds) => <button key={seconds} type="button" className={Number(bidTimer.durationSeconds) === seconds ? "timerPreset active" : "timerPreset"} onClick={() => updateTimerDuration(seconds)} aria-pressed={Number(bidTimer.durationSeconds) === seconds}>{seconds}s</button>)}</div><button className="secondary" onClick={toggleAuctionPause} disabled={!auctionStarted || (!bidTimer.running && !bidTimer.paused)}>{bidTimer.paused ? "▶ Resume Auction" : "Ⅱ Pause Auction"}</button><button className="secondary" onClick={skipCurrentPlayer} disabled={!auctionStarted || !currentPlayer || Boolean(lotResult)}>⏭ Skip Player</button><button className="danger resetAuctionButton" onClick={resetAuction}>↻ New Auction / Reset</button></>}
-                </div>
-                <div className="auctionFootnote">{profile.role === "host" ? (auctionStarted ? "Timer runs for each player and resets after every valid bid. Expiry settles the lot automatically." : "Starting purse and squad values are preloaded. Choose a timer and press Start Auction.") : (auctionStarted ? "Countdown refreshes with every valid bid." : "Waiting for the Host to start the auction.")}</div>
-              </div>
+              <div className="playerCard" style={{ "--team-color": TEAM_COLORS[bidTeam] }}><div className="playerPhoto">{(currentPlayer.player_name || "PL").split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase()}</div><div className="playerInfo"><span className="playerTag">{currentPlayer.specialization || "PLAYER"} · {currentPlayer.country || "COUNTRY"}</span><h2>{currentPlayer.player_name}</h2><p>{currentPlayer.country} <span className="bulletSep">•</span> {currentPlayer.specialization} <span className="bulletSep">•</span> Age {currentPlayer.age || "—"}</p><div className="basePrice">BASE PRICE <strong>{formatBid(currentPlayer.reserve_price_lakh)}</strong></div></div></div>
+              <div className="bidTimerPanel"><div className="bidTimerHeader"><span className="bidLabel">BIDDING TIMER</span><strong className={timerRemaining <= 10 ? "timerUrgent" : ""}>{String(Math.floor(timerRemaining / 60)).padStart(2, "0")}:{String(timerRemaining % 60).padStart(2, "0")}</strong><span className="timerState">{bidTimer.running ? (timerRemaining === 0 ? "TIME UP" : "RUNNING") : "PAUSED"}</span></div><div className="bidTimerControls">{profile.role === "host" && <><div className="timerPresetGroup" aria-label="Choose auction timer duration">{[5, 10, 15, 20].map((seconds) => <button key={seconds} type="button" className={Number(bidTimer.durationSeconds) === seconds ? "timerPreset active" : "timerPreset"} onClick={() => updateTimerDuration(seconds)} aria-pressed={Number(bidTimer.durationSeconds) === seconds}>{seconds}s</button>)}</div><button className="secondary" onClick={toggleAuctionPause} disabled={!auctionStarted || (!bidTimer.running && !bidTimer.paused)}>{bidTimer.paused ? "▶ Resume Auction" : "Ⅱ Pause Auction"}</button><button className="secondary" onClick={skipCurrentPlayer} disabled={Boolean(lotResult)}>⏭ Skip Player</button><button className="danger" onClick={skipCurrentSet} disabled={Boolean(lotResult)}>⏭ Skip Entire Set</button><button className="danger resetAuctionButton" onClick={resetAuction}>↻ New Auction / Reset</button></>}</div><div className="auctionFootnote">{profile.role === "host" ? "Timer runs for each player and resets after every valid bid. Expiry settles the lot automatically." : "Countdown refreshes with every valid bid."}</div></div>
               <div className="bidBox"><div className="bidLabel">{bidTeam ? "CURRENT BID" : "BASE PRICE / OPENING BID"}</div><div className="amount">{formatBid(currentBid)}</div>{bidTeam ? <><div className="bidBy">Leading franchise</div><div className="bidTeamSelect" style={{ "--team-color": TEAM_COLORS[bidTeam] }}><span className="teamBadge">{bidTeam}</span><span className="leadingFranchise">{bidTeam}</span></div></> : <div className="bidBy">No bids yet</div>}</div>
               {lotResult && <div className={lotResult.status === "SOLD" ? "lotResultBanner lotSold" : "lotResultBanner lotUnsold"}><strong>{lotResult.status === "SOLD" ? "SOLD!" : "UNSOLD"}</strong><span>{lotResult.playerName}{lotResult.status === "SOLD" ? " — " + lotResult.team + " wins at " + formatBid(lotResult.amountLakh) : " — no bids received"}</span><small>Next player in 3 seconds…</small></div>}
-              <div className="auctionButtons">{Boolean(profile.franchise) && <button className="primary bidButton" onClick={handleNextBid} disabled={!auctionStarted || !canTeamBid(profile.franchise) || !bidTimer.running || Boolean(lotResult)}>＋ Place Bid · {profile.franchise}</button>}</div>
-              
+              <div className="auctionButtons">{Boolean(profile.franchise) && <button className="primary bidButton" onClick={handleNextBid} disabled={!canTeamBid(profile.franchise) || !bidTimer.running || Boolean(lotResult)}>＋ Place Bid · {profile.franchise}</button>}<button className="secondary" onClick={() => setShowSetQueue((previous) => !previous)}>{showSetQueue ? "Hide" : "Show"} Remaining Players in Set {currentPlayer.set_code} · {currentSetPlayersRemaining.length}</button></div>
+              {showSetQueue && <section className="unsoldPlayersPanel setQueuePanel"><h3>Yet to Come · Set {currentPlayer.set_code}</h3>{currentSetPlayersRemaining.length === 0 ? <p className="unsoldEmpty">No more players remain in this set.</p> : <div className="unsoldPlayersList">{currentSetPlayersRemaining.map((player) => <div className="unsoldPlayerRow" key={player.id}><div><strong>{player.player_name}</strong><small>{player.country || "Country unavailable"} · {player.specialization || "Player"} · Base price {formatBid(player.reserve_price_lakh)}</small></div><span>UP NEXT</span></div>)}</div>}</section>}
               <div className="auctionFootnote">{syncMessage}</div>
-            </section>
+            </section>)}
           </main>
         )}
 
