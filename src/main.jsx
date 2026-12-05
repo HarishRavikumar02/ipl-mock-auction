@@ -377,6 +377,12 @@ function App() {
 
   const currentPlayer = auctionPlayers[currentPlayerIndex];
   const auctionComplete = auctionStarted && currentPlayerIndex >= auctionPlayers.length;
+  const unsoldAuctionComplete = unsoldAuctionStarted && auctionComplete;
+
+  useEffect(() => {
+    if (unsoldAuctionComplete) setActiveTab("teams");
+  }, [unsoldAuctionComplete]);
+
   const currentSetPlayersRemaining = currentPlayer ? auctionPlayers.slice(currentPlayerIndex + 1).filter((player) => player.set_code === currentPlayer.set_code) : [];
 
   useEffect(() => {
@@ -782,10 +788,15 @@ function App() {
 
         {session && auctionStarted && (
         <nav className="mainNav">
-          
-          <button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><span>02</span> Live Auction</button>
-          <button className={activeTab === "teams" ? "active" : ""} onClick={() => setActiveTab("teams")}><span>03</span> Team Overview</button>
-          <button className={activeTab === "unsold" ? "active" : ""} onClick={() => setActiveTab("unsold")}><span>04</span> Unsold Players</button>
+          {unsoldAuctionComplete ? (
+            <button className={activeTab === "teams" ? "active" : ""} onClick={() => setActiveTab("teams")}><span>03</span> Team Overview</button>
+          ) : (
+            <>
+              <button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><span>02</span> Live Auction</button>
+              <button className={activeTab === "teams" ? "active" : ""} onClick={() => setActiveTab("teams")}><span>03</span> Team Overview</button>
+              <button className={activeTab === "unsold" ? "active" : ""} onClick={() => setActiveTab("unsold")}><span>04</span> Unsold Players</button>
+            </>
+          )}
         </nav>)}
 
         {session && auctionStarted && activeTab === "live" && profile && (
