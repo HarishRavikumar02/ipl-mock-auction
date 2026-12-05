@@ -264,3 +264,12 @@ footer b{color:#f5c400;margin:0 5px}
 @keyframes soldCelebrationPulse{0%,100%{box-shadow:0 0 0 0 rgba(88,224,160,0)}50%{box-shadow:0 0 24px 5px rgba(88,224,160,.3);transform:scale(1.012)}}
 @keyframes unsoldDisappointedShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
 @media(max-width:600px){.hostOwnerToolRow{grid-template-columns:48px minmax(0,1fr);}.hostOwnerToolRow button{grid-column:1/-1;width:100%}}
+
+/* Unsold auction team-selection and host finalization controls */
+.unsoldSelectionPanel{margin-top:22px}
+.unsoldOwnerSelection,.unsoldHostSelection{margin-top:18px;padding:16px;border:1px solid #2b3d57;border-radius:13px;background:#0d1727}
+.unsoldOwnerSelection h3,.unsoldHostSelection h3{margin:0 0 12px;color:#eaf1ff;font-size:15px}
+.unsoldSelectRow{cursor:pointer}
+.unsoldSelectRow input[type="checkbox"]{width:19px;height:19px;flex:0 0 auto;accent-color:#f5c400;cursor:pointer}
+.unsoldSelectRow input[type="checkbox"]:disabled{cursor:not-allowed;opacity:.45}
+.unsoldOwnerSelection>button,.unsoldHostSelection>button{margin-top:14px}
