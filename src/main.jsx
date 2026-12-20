@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef, useMemo, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase } from "./supabase";
 import { getNextBid, formatBid, getOpeningBid } from "./bidding";
+import { simulateSeason } from "./seasonSimulator";
 import "./style.css";
 
 const TEAMS = ["CSK", "MI", "RCB", "KKR", "DC", "SRH", "RR", "PBKS", "GT", "LSG"];
@@ -12,90 +13,22 @@ const TEAM_COLORS = {
   DC: "#3b82f6", SRH: "#f97316", RR: "#ec4899", PBKS: "#e11d48",
   GT: "#14b8a6", LSG: "#800020"
 };
-const INITIAL_TEAM_SQUADS = {
-  CSK: [
-    ["Sanju Samson", 1800], ["Ayush Mhatre", 30], ["Jos Buttler", 1000, true], ["Tim David", 200, true],
-    ["Jamie Overton", 150, true], ["Prince Yadav", 30], ["Rinku Singh", 1000], ["Washington Sundar", 200],
-    ["Karthik Tyagi", 30], ["Urvil Patel", 30], ["Harshit Rana", 400], ["Mukesh Choudhary", 30],
-    ["Digvesh Rathi", 30], ["Noor Ahmed", 1000, true], ["Liam Livingstone", 600, true], ["Anukul Roy", 40],
-    ["Rahul Chahar", 520], ["Shreyas Gopal", 30], ["Ramakrishna Gosh", 30], ["Shardul Thakur", 200]
-  ],
-  GT: [
-    ["Shubhman Gill", 1650], ["Tom Banton", 200, true], ["Anuj Rawat", 30], ["Glenn Phillips", 200, true],
-    ["Nishant Sindhu", 30], ["Sai Sudharshan", 850], ["Rahul Tewatia", 400], ["Jason Holder", 700, true],
-    ["Rashid Khan", 1800, true], ["Kagiso Rabada", 1075, true], ["Mohammad Siraj", 1225], ["Gurnoor Brar", 130],
-    ["Manav Suthar", 30], ["Kumar Kushagra", 65], ["Ashok Sharma", 90], ["Arshad Khan", 130],
-    ["Risabh Pant", 750], ["Suryansh Shedge", 30], ["Shivam Dube", 800], ["Ramandeep Singh", 200],
-    ["Kyle Jamieson", 200, true], ["Harshal Patel", 400], ["Jayanth Yadav", 75]
-  ],
-  RCB: [
-    ["Virat Kohli", 2100], ["Rajat Patidar", 1100], ["Phil Salt", 1150, true], ["KL Rahul", 1200],
-    ["Bhuvneshwar Kumar", 1075], ["Josh Hazlewood", 1250, true], ["Krunal Pandya", 575], ["Mukul Choudhary", 260],
-    ["Dewald Brevis", 200, true], ["Romario Shepherd", 150, true], ["Nuwan Thushara", 160, true], ["Jordan Cox", 75, true],
-    ["Rasikh Dar Salman", 600], ["Suyash Sharma", 260], ["Vicky Ostwal", 30], ["Abhinandan Singh", 30],
-    ["Kanishk Chouhan", 30], ["Yash Dayal", 500], ["Arshin Kuralani", 30]
-  ],
-  DC: [
-    ["Axar Patel", 1650], ["Prithvi Shaw", 75], ["Devdutt Padikkal", 200], ["Jitesh Sharma", 800],
-    ["Will Jacks", 525, true], ["Tristan Stubbs", 1000, true], ["Abdul Samad", 210], ["Ashutosh Sharma", 380],
-    ["Auqib Nabi", 840], ["Mukesh Kumar", 800], ["Vipraj Nigam", 50], ["Tripurana Vijay", 30],
-    ["Zeeshan Ansari", 40], ["Akshit Raghuvanshi", 110], ["Lungi Ngidi", 200, true], ["Quinton de Kock", 100, true],
-    ["Jacob Duffy", 200, true]
-  ],
-  SRH: [
-    ["Heinrich Klassen", 2300, true], ["Ishan Kishan", 1400], ["Sunil Narine", 1200, true], ["Abhishek Sharma", 1400],
-    ["NKR", 600], ["Khaleel Ahmed", 480], ["Nathan Ellis", 200, true], ["Eshan Malinga", 120, true],
-    ["Salil Arora", 150], ["Raj Angad Bawa", 30], ["Harsh Dubey", 30], ["Praful Hinge", 30],
-    ["Sakib Hussain", 30], ["Shivang Kumar", 30], ["Krains Fuletra", 30], ["Rovman Powell", 75, true]
-  ],
-  MI: [
-    ["Rohit Sharma", 1630], ["Surya Kumar Yadav", 1635], ["Tilak Varma", 800], ["Ryan Rickleton", 100, true],
-    ["Naman dhir", 525], ["Sherfane Rutherford", 260, true], ["Mitchell Santner", 200, true], ["Corbin Bosch", 75, true],
-    ["Arshdeep Singh", 1800], ["Jasprit Bumrah", 1800], ["Raghu Sharma", 30], ["Sameer Rizvi", 100],
-    ["Smaran Ravichandran", 30], ["Akeal Hosein", 200, true]
-  ],
-  RR: [
-    ["Yashasvi Jaiswal", 1800], ["Riyan Parag", 1400], ["Dhruv Jurel", 1400], ["Ravindra Jadeja", 1400],
-    ["Jofra Archer", 1250, true], ["Mohammed Shami", 800], ["Ravi Bishnoi", 720], ["Sandeep Sharma", 400],
-    ["Nandre Burger", 350, true], ["Dasun Shanaka", 200, true], ["Vaibhav Sooryavanshi", 110], ["Donovan Ferreira", 100, true],
-    ["Sushant Mishra", 90], ["Shubham Dubey", 80], ["Manimaran Siddharth", 75], ["Aman Rao Perala", 30],
-    ["Brijesh Sharma", 30], ["Lhuan-dre Pretorius", 30, true], ["Yash Raj Punja", 30]
-  ],
-  PBKS: [
-    ["Shreyas Iyer", 2675], ["Hardik Pandya", 1800], ["Yuzvendra Chahal", 1800], ["Cameron Green", 1260, true],
-    ["Shashank Singh", 550], ["Prasidh Krishna", 500], ["Ben Dwarshuis", 440, true], ["Prabhsimran Singh", 400],
-    ["Priyansh Arya", 380], ["Cooper Connolly", 300, true], ["T. Natarajan", 250], ["Azmatullah Omarzai", 240, true],
-    ["Vyshak Vijaykumar", 180], ["Yash Thakur", 160], ["Harpreet Brar", 150], ["Vishnu Vinod", 95],
-    ["Xavier Bartlett", 80, true], ["Harnoor Pannu", 30], ["Musheer Khan", 30]
-  ],
-  KKR: [
-    ["Varun Chakravarthy", 1200], ["Angkrish Raghuvanshi", 300], ["Finn Allen", 200, true], ["Vaibhav Arora", 180],
-    ["Tim Seifert", 150, true], ["Manish Pandey", 75], ["Prashant Solanki", 30], ["Sarthak Ranjan", 30],
-    ["Saurabh Dubey", 30], ["Kartik Sharma", 720], ["Gurjapneet Singh", 110], ["Pat Cummins", 1500, true],
-    ["Aniket Verma", 30], ["David Miller", 200, true], ["Marcus Stoinis", 700, true], ["Sai Kishore", 200],
-    ["Ruturaj Gaikwad", 1200], ["Jack Edwards", 150, true], ["Brydon Carse", 75, true], ["Ashwani Kumar", 200]
-  ]
-};
-function getInitialTeamSquad(team) {
+const INITIAL_TEAM_SQUADS = {};function getInitialTeamSquad(team) {
   return (INITIAL_TEAM_SQUADS[team] || []).map(([playerName, valueLakh, overseas]) => ({
     playerName, valueLakh, country: overseas ? "Overseas" : "India", isAuctionBuy: false
   }));
 }
 
-const INITIAL_TEAM_SETUP = {
-  CSK: { purse: "56.40", squadSlots: "5", osSlots: "3" },
-  MI: { purse: "38.15", squadSlots: "11", osSlots: "3" },
-  RCB: { purse: "20.25", squadSlots: "6", osSlots: "2" },
-  KKR: { purse: "57.60", squadSlots: "20", osSlots: "1" },
-  DC: { purse: "54.45", squadSlots: "8", osSlots: "3" },
-  SRH: { purse: "51.45", squadSlots: "9", osSlots: "3" },
-  RR: { purse: "27.05", squadSlots: "6", osSlots: "3" },
-  PBKS: { purse: "16.80", squadSlots: "6", osSlots: "3" },
-  GT: { purse: "19.40", squadSlots: "2", osSlots: "2" },
-  LSG: { purse: "47.50", squadSlots: "9", osSlots: "3" }
-};
+// Mega-auction defaults: ten empty franchises, each with a ₹130 crore purse.
+const INITIAL_TEAM_SETUP = Object.fromEntries(TEAMS.map((team) => [
+  team, { purse: "130.00", squadSlots: "25", osSlots: "8" }
+]));
 
 function App() {
+  const [seasonLineups, setSeasonLineups] = useState({});
+  const [seasonUnlocked, setSeasonUnlocked] = useState(false);
+  const [seasonResult, setSeasonResult] = useState(null);
+
   const [players, setPlayers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -313,6 +246,9 @@ function App() {
       if (Array.isArray(state.unsoldPlayers)) setUnsoldPlayers(state.unsoldPlayers);
       if (typeof state.unsoldAuctionStarted === "boolean") setUnsoldAuctionStarted(state.unsoldAuctionStarted);
       if (Array.isArray(state.finalUnsoldAuctionPlayers)) setFinalUnsoldAuctionPlayers(state.finalUnsoldAuctionPlayers);
+      if (state.seasonLineups) setSeasonLineups(state.seasonLineups);
+      if (typeof state.seasonUnlocked === "boolean") setSeasonUnlocked(state.seasonUnlocked);
+      if (state.seasonResult) setSeasonResult(state.seasonResult);
 
       if (state.bidTimer) setBidTimer(state.bidTimer);
       if (state.lotResult !== undefined) setLotResult(state.lotResult);
@@ -357,7 +293,7 @@ function App() {
       if (ownerBidRequestHandled.current >= ownerBidRequestCount.current) return;
       ownerBidRequestHandled.current = ownerBidRequestCount.current;
     }
-    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds, lotResult, unsoldAuctionStarted, finalUnsoldAuctionPlayers };
+    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds, lotResult, unsoldAuctionStarted, finalUnsoldAuctionPlayers, seasonLineups, seasonUnlocked, seasonResult };
     const stateJson = JSON.stringify(state);
     if (profile.role === "host" && stateJson === lastSyncedJson.current) return;
     lastSyncedJson.current = stateJson;
@@ -453,6 +389,33 @@ function App() {
     if (auctionStarted && bidTimer.running && bidTimer.deadlineMs && timerNow >= bidTimer.deadlineMs) {
       setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false }));
     }
+    if (profile?.role === "host" && auctionStarted && bidTimer.deadlineMs && timerNow >= bidTimer.deadlineMs && currentPlayer && !lotResult && resolvedPlayerIndex.current !== currentPlayerIndex) {
+      const player = currentPlayer;
+      resolvedPlayerIndex.current = currentPlayerIndex;
+      if (bidTeam) {
+        const setup = teamSetup[bidTeam];
+        setPurchases((previous) => [...previous, { team: bidTeam, playerId: player.id, playerName: player.player_name, amountLakh: currentBid, country: player.country, specialization: player.specialization, rating: Number(player.rating ?? player.overall_rating ?? player.player_rating ?? 65) }]);
+        if (setup) setTeamSetup((previous) => ({ ...previous, [bidTeam]: { ...previous[bidTeam], purse: (Number(previous[bidTeam].purse) - currentBid / 100).toFixed(2) } }));
+        setLotResult({ status: "SOLD", playerName: player.player_name, team: bidTeam, amountLakh: currentBid, playerIndex: currentPlayerIndex });
+      } else {
+        setUnsoldPlayers((previous) => previous.some((item) => String(item.playerId) === String(player.id)) ? previous : [...previous, { playerId: player.id, playerName: player.player_name, country: player.country, reservePriceLakh: player.reserve_price_lakh }]);
+        setLotResult({ status: "UNSOLD", playerName: player.player_name, playerIndex: currentPlayerIndex });
+      }
+      setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false, paused: false }));
+      window.setTimeout(() => {
+        setLotResult(null);
+        setBidTeam("");
+        const nextIndex = currentPlayerIndex + 1;
+        setCurrentPlayerIndex(nextIndex);
+        if (nextIndex < auctionPlayers.length) {
+          setCurrentBid(getOpeningBid(auctionPlayers[nextIndex].reserve_price_lakh));
+          const seconds = Math.max(1, Number(bidTimer.durationSeconds || 10));
+          setBidTimer({ durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true, paused: false });
+        } else {
+          setActiveTab(unsoldAuctionStarted ? "teams" : "unsold");
+        }
+      }, 3000);
+    }
   }, [timerNow, auctionStarted, bidTimer.running, bidTimer.deadlineMs, timerRemaining]);
 
   // Host controls timer duration and can pause/resume the live countdown.
@@ -530,7 +493,7 @@ function App() {
     return () => window.clearInterval(interval);
   }, [profile?.role, auctionComplete, activeTab, unsoldAuctionStarted]);
 
-  async function startUnsoldAuctionRound() {
+  async async function startUnsoldAuctionRound() {
     if (profile?.role !== "host" || unsoldAuctionStarted || unsoldSelectionBusy) return;
     setUnsoldSelectionBusy(true);
     setUnsoldSelectionMessage("");
@@ -541,7 +504,7 @@ function App() {
       return;
     }
     const finalList = Array.isArray(data) ? data : [];
-    if (!finalList.length && !window.confirm("No franchise selected any players. Start the unsold auction round with an empty player list?")) return;
+    
     setFinalUnsoldAuctionPlayers(finalList);
     setPlayerOrderIds(finalList.map((entry) => entry.playerId));
     setCurrentPlayerIndex(0);
@@ -611,7 +574,7 @@ function App() {
       const setup = teamSetup[team];
       const purse = Number(setup?.purse || 0);
       const costCr = currentBid / 100;
-      setPurchases((previous) => [...previous, { team, playerId: currentPlayer.id, playerName: currentPlayer.player_name, amountLakh: currentBid, country: currentPlayer.country }]);
+      setPurchases((previous) => [...previous, { team, playerId: currentPlayer.id, playerName: currentPlayer.player_name, amountLakh: currentBid, country: currentPlayer.country, specialization: currentPlayer.specialization, rating: Number(currentPlayer.rating ?? currentPlayer.overall_rating ?? currentPlayer.player_rating ?? 65) }]);
       setTeamSetup((previous) => ({ ...previous, [team]: { ...previous[team], purse: (purse - costCr).toFixed(2) } }));
     } else {
       setUnsoldPlayers((previous) => previous.some((player) => player.playerId === currentPlayer.id) ? previous : [...previous, { playerId: currentPlayer.id, playerName: currentPlayer.player_name, country: currentPlayer.country, reservePriceLakh: currentPlayer.reserve_price_lakh }]);
@@ -845,6 +808,7 @@ function App() {
               <button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><span>02</span> Live Auction</button>
               <button className={activeTab === "teams" ? "active" : ""} onClick={() => setActiveTab("teams")}><span>03</span> Team Overview</button>
               <button className={activeTab === "unsold" ? "active" : ""} onClick={() => setActiveTab("unsold")}><span>04</span> Unsold Players</button>
+              {unsoldAuctionComplete && <button className={activeTab === "season" ? "active" : ""} onClick={() => setActiveTab("season")}><span>05</span> Season Simulator</button>}\n              {seasonResult && <button className={activeTab === "results" ? "active" : ""} onClick={() => setActiveTab("results")}><span>06</span> Season Results</button>}
             </>
           )}
         </nav>)}
@@ -916,6 +880,32 @@ function App() {
           </main>
         )}
 
+
+        {session && auctionStarted && activeTab === "season" && unsoldAuctionComplete && (
+          <main>
+            <section className="panel">
+              <div className="sectionHead"><div><p className="eyebrow">POST-AUCTION PHASE</p><h1>IPL Season Simulator</h1><p className="muted">Build two preferred playing XIs for every franchise. Each XI permits at most four overseas players and an Impact Player outside the starting XI.</p></div><div className="pill">10 FRANCHISES</div></div>
+              {!seasonUnlocked && profile?.role !== "host" && <p className="muted">The Host will open season setup after squads are confirmed.</p>}
+              {profile?.role === "host" && !seasonUnlocked && <button className="primary" onClick={() => setSeasonUnlocked(true)}>Open Playing XI Setup</button>}
+              {seasonUnlocked && <div className="seasonSetupGrid">
+                {TEAMS.map((team) => {
+                  const squad=[...purchases.filter((p)=>p.team===team).map((p)=>({id:p.playerId,name:p.playerName,country:p.country,role:p.specialization,rating:p.rating}))];
+                  const config=seasonLineups[team] || { battingFirst:{xi:[],impactPlayerId:""}, bowlingFirst:{xi:[],impactPlayerId:""} };
+                  const updateXI=(phase,ids)=>setSeasonLineups(prev=>({...prev,[team]:{...(prev[team]||config),[phase]:{...(prev[team]?.[phase]||config[phase]),xi:squad.filter(p=>ids.includes(String(p.id)))}}}));
+                  const updateImpact=(phase,id)=>setSeasonLineups(prev=>({...prev,[team]:{...(prev[team]||config),[phase]:{...(prev[team]?.[phase]||config[phase]),impactPlayerId:id}}}));
+                  const renderPhase=(phase,label)=> <div className="seasonPhase"><h3>{label}</h3><p className="muted">Choose 11 starters and one optional Impact Player.</p><div className="seasonPlayerChoices">{squad.map(p=><label key={p.id}><input type="checkbox" checked={(config[phase].xi||[]).some(x=>String(x.id)===String(p.id))} onChange={e=>{const ids=(config[phase].xi||[]).map(x=>String(x.id));updateXI(phase,e.target.checked?[...ids,String(p.id)]:ids.filter(id=>id!==String(p.id)));}}/><span>{p.name} · {p.country||"Country unavailable"}</span></label>)}</div><select value={config[phase].impactPlayerId||""} onChange={e=>updateImpact(phase,e.target.value)}><option value="">No Impact Player selected</option>{squad.filter(p=>!(config[phase].xi||[]).some(x=>String(x.id)===String(p.id))).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><small>{(config[phase].xi||[]).length}/11 selected · {(config[phase].xi||[]).filter(p=>!String(p.country||"").toLowerCase().includes("india")).length}/4 overseas</small></div>;
+                  return <article className="teamCard seasonTeamCard" key={team}><div className="teamCardHead"><span className="teamBadge">{team}</span><h3>{team}</h3></div>{renderPhase("battingFirst","Batting First XI")}{renderPhase("bowlingFirst","Bowling First XI")}</article>;
+                })}
+              </div>}
+              {profile?.role === "host" && seasonUnlocked && <button className="primary" onClick={()=>{const payload={};for(const team of TEAMS){const purchasesForTeam=purchases.filter(p=>p.team===team).map(p=>({id:p.playerId,name:p.playerName,country:p.country,role:p.specialization,rating:p.rating}));payload[team]={squad:purchasesForTeam,lineup:seasonLineups[team]};}const validation=TEAMS.flatMap(team=>{const x=seasonLineups[team];if(!x)return [team+": submit both XIs"];return ["battingFirst","bowlingFirst"].flatMap(phase=>{const xi=x[phase]?.xi||[];const errs=[];if(xi.length!==11)errs.push(phase+" must have 11 players");if(xi.filter(p=>!String(p.country||"").toLowerCase().includes("india")).length>4)errs.push(phase+" has more than 4 overseas");return errs.map(e=>team+": "+e);});});if(validation.length){window.alert(validation.join("\n"));return;}const lineups=Object.fromEntries(TEAMS.map(t=>[t,{battingFirst:seasonLineups[t].battingFirst,bowlingFirst:seasonLineups[t].bowlingFirst}]));const squads=Object.fromEntries(TEAMS.map(t=>[t,payload[t].squad]));setSeasonResult(simulateSeason({squads,lineups,seed:Date.now(),season:"IPL Mega Auction Season"}));setActiveTab("results");}}>Lock All XIs & Simulate Season</button>}
+            </section>
+          </main>
+        )}
+        {session && auctionStarted && activeTab === "results" && seasonResult && (
+          <main><section className="panel"><p className="eyebrow">SEASON COMPLETE</p><h1>{seasonResult.champion} are Champions!</h1><p className="muted">Seed {seasonResult.seed} · {seasonResult.matches.length} league matches simulated.</p><h2>Points Table</h2><div className="teamGrid">{seasonResult.table.map((team,i)=><article className="teamCard" key={team.id}><h3>{i+1}. {team.id}</h3><div className="teamMetrics"><div className="teamMetric"><span>PLAYED</span><strong>{team.played}</strong></div><div className="teamMetric"><span>WON</span><strong>{team.won}</strong></div><div className="teamMetric"><span>POINTS</span><strong>{team.points}</strong></div><div className="teamMetric"><span>NRR</span><strong>{team.nrr.toFixed(3)}</strong></div></div></article>)}</div><h2>Playoff Results</h2><div className="seasonPlayoffGrid">{Object.values(seasonResult.playoffs).map((match)=><article className="teamCard" key={match.name}><h3>{match.name}</h3><p>{match.teams.join(" vs ")}</p><strong>Winner: {match.winner}</strong></article>)}</div><details className="seasonMatchDetails"><summary>View all league match results ({seasonResult.matches.length})</summary><div className="seasonMatchList">{seasonResult.matches.map((match)=><div className="unsoldPlayerRow" key={match.id}><strong>Match {match.matchNumber}: {match.home} vs {match.away}</strong><span>{match.winner} won · {match.margin}</span><small>{match.innings.map(i=>i.team+" "+i.runs+"/"+i.wickets+" ("+i.overs+")").join(" · ")}</small></div>)}</div></details></section></main>
+        )}
+          <main><section className="panel"><p className="eyebrow">SEASON COMPLETE</p><h1>{seasonResult.champion} are Champions!</h1><p className="muted">Seed {seasonResult.seed} · {seasonResult.matches.length} league matches simulated.</p><h2>Points Table</h2><div className="teamGrid">{seasonResult.table.map((team,i)=><article className="teamCard" key={team.id}><h3>{i+1}. {team.id}</h3><div className="teamMetrics"><div className="teamMetric"><span>POINTS</span><strong>{team.points}</strong></div><div className="teamMetric"><span>WON</span><strong>{team.won}</strong></div><div className="teamMetric"><span>NRR</span><strong>{team.nrr.toFixed(3)}</strong></div></div></article>)}</div><h2>Playoffs</h2><p>Qualifier 1: {seasonResult.playoffs.q1.teams.join(" vs ")} · Winner {seasonResult.playoffs.q1.winner}</p><p>Eliminator: {seasonResult.playoffs.eliminator.teams.join(" vs ")} · Winner {seasonResult.playoffs.eliminator.winner}</p><p>Qualifier 2: {seasonResult.playoffs.qualifier2.teams.join(" vs ")} · Winner {seasonResult.playoffs.qualifier2.winner}</p><p>Final: {seasonResult.playoffs.final.teams.join(" vs ")} · Champion {seasonResult.champion}</p></section></main>
+        )}
         {session && auctionStarted && activeTab === "teams" && (
           <main>
             <section className="panel">
@@ -939,7 +929,7 @@ function App() {
                         <div className="teamMetric"><span>OVERSEAS USED</span><strong>{overseasUsed}<small>/ 8</small></strong></div>
                       </div>
                       {(() => {
-                        const initialSquad = getInitialTeamSquad(team);
+                        const initialSquad = [];
                         const combinedSquad = [
                           ...initialSquad,
                           ...teamPurchases.map((purchase) => ({
