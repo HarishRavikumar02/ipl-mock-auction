@@ -386,6 +386,33 @@ function App() {
     if (auctionStarted && bidTimer.running && bidTimer.deadlineMs && timerNow >= bidTimer.deadlineMs) {
       setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false }));
     }
+    if (profile?.role === "host" && auctionStarted && bidTimer.deadlineMs && timerNow >= bidTimer.deadlineMs && currentPlayer && !lotResult && resolvedPlayerIndex.current !== currentPlayerIndex) {
+      const player = currentPlayer;
+      resolvedPlayerIndex.current = currentPlayerIndex;
+      if (bidTeam) {
+        const setup = teamSetup[bidTeam];
+        setPurchases((previous) => [...previous, { team: bidTeam, playerId: player.id, playerName: player.player_name, amountLakh: currentBid, country: player.country, specialization: player.specialization, rating: Number(player.rating ?? player.overall_rating ?? player.player_rating ?? 65) }]);
+        if (setup) setTeamSetup((previous) => ({ ...previous, [bidTeam]: { ...previous[bidTeam], purse: (Number(previous[bidTeam].purse) - currentBid / 100).toFixed(2) } }));
+        setLotResult({ status: "SOLD", playerName: player.player_name, team: bidTeam, amountLakh: currentBid, playerIndex: currentPlayerIndex });
+      } else {
+        setUnsoldPlayers((previous) => previous.some((item) => String(item.playerId) === String(player.id)) ? previous : [...previous, { playerId: player.id, playerName: player.player_name, country: player.country, reservePriceLakh: player.reserve_price_lakh }]);
+        setLotResult({ status: "UNSOLD", playerName: player.player_name, playerIndex: currentPlayerIndex });
+      }
+      setBidTimer((previous) => ({ ...previous, remainingSeconds: 0, deadlineMs: null, running: false, paused: false }));
+      window.setTimeout(() => {
+        setLotResult(null);
+        setBidTeam("");
+        const nextIndex = currentPlayerIndex + 1;
+        setCurrentPlayerIndex(nextIndex);
+        if (nextIndex < auctionPlayers.length) {
+          setCurrentBid(getOpeningBid(auctionPlayers[nextIndex].reserve_price_lakh));
+          const seconds = Math.max(1, Number(bidTimer.durationSeconds || 10));
+          setBidTimer({ durationSeconds: seconds, remainingSeconds: seconds, deadlineMs: Date.now() + seconds * 1000, running: true, paused: false });
+        } else {
+          setActiveTab(unsoldAuctionStarted ? "teams" : "unsold");
+        }
+      }, 3000);
+    }
   }, [timerNow, auctionStarted, bidTimer.running, bidTimer.deadlineMs, timerRemaining]);
 
   // Host controls timer duration and can pause/resume the live countdown.
