@@ -544,7 +544,7 @@ function App() {
       const setup = teamSetup[team];
       const purse = Number(setup?.purse || 0);
       const costCr = currentBid / 100;
-      setPurchases((previous) => [...previous, { team, playerId: currentPlayer.id, playerName: currentPlayer.player_name, amountLakh: currentBid, country: currentPlayer.country }]);
+      setPurchases((previous) => [...previous, { team, playerId: currentPlayer.id, playerName: currentPlayer.player_name, amountLakh: currentBid, country: currentPlayer.country, specialization: currentPlayer.specialization, rating: Number(currentPlayer.rating ?? currentPlayer.overall_rating ?? currentPlayer.player_rating ?? 65) }]);
       setTeamSetup((previous) => ({ ...previous, [team]: { ...previous[team], purse: (purse - costCr).toFixed(2) } }));
     } else {
       setUnsoldPlayers((previous) => previous.some((player) => player.playerId === currentPlayer.id) ? previous : [...previous, { playerId: currentPlayer.id, playerName: currentPlayer.player_name, country: currentPlayer.country, reservePriceLakh: currentPlayer.reserve_price_lakh }]);
