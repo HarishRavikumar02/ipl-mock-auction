@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef, useMemo, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase } from "./supabase";
 import { getNextBid, formatBid, getOpeningBid } from "./bidding";
+import { simulateSeason } from "./seasonSimulator";
 import "./style.css";
 
 const TEAMS = ["CSK", "MI", "RCB", "KKR", "DC", "SRH", "RR", "PBKS", "GT", "LSG"];
@@ -12,71 +13,7 @@ const TEAM_COLORS = {
   DC: "#3b82f6", SRH: "#f97316", RR: "#ec4899", PBKS: "#e11d48",
   GT: "#14b8a6", LSG: "#800020"
 };
-const INITIAL_TEAM_SQUADS = {
-  CSK: [
-    ["Sanju Samson", 1800], ["Ayush Mhatre", 30], ["Jos Buttler", 1000, true], ["Tim David", 200, true],
-    ["Jamie Overton", 150, true], ["Prince Yadav", 30], ["Rinku Singh", 1000], ["Washington Sundar", 200],
-    ["Karthik Tyagi", 30], ["Urvil Patel", 30], ["Harshit Rana", 400], ["Mukesh Choudhary", 30],
-    ["Digvesh Rathi", 30], ["Noor Ahmed", 1000, true], ["Liam Livingstone", 600, true], ["Anukul Roy", 40],
-    ["Rahul Chahar", 520], ["Shreyas Gopal", 30], ["Ramakrishna Gosh", 30], ["Shardul Thakur", 200]
-  ],
-  GT: [
-    ["Shubhman Gill", 1650], ["Tom Banton", 200, true], ["Anuj Rawat", 30], ["Glenn Phillips", 200, true],
-    ["Nishant Sindhu", 30], ["Sai Sudharshan", 850], ["Rahul Tewatia", 400], ["Jason Holder", 700, true],
-    ["Rashid Khan", 1800, true], ["Kagiso Rabada", 1075, true], ["Mohammad Siraj", 1225], ["Gurnoor Brar", 130],
-    ["Manav Suthar", 30], ["Kumar Kushagra", 65], ["Ashok Sharma", 90], ["Arshad Khan", 130],
-    ["Risabh Pant", 750], ["Suryansh Shedge", 30], ["Shivam Dube", 800], ["Ramandeep Singh", 200],
-    ["Kyle Jamieson", 200, true], ["Harshal Patel", 400], ["Jayanth Yadav", 75]
-  ],
-  RCB: [
-    ["Virat Kohli", 2100], ["Rajat Patidar", 1100], ["Phil Salt", 1150, true], ["KL Rahul", 1200],
-    ["Bhuvneshwar Kumar", 1075], ["Josh Hazlewood", 1250, true], ["Krunal Pandya", 575], ["Mukul Choudhary", 260],
-    ["Dewald Brevis", 200, true], ["Romario Shepherd", 150, true], ["Nuwan Thushara", 160, true], ["Jordan Cox", 75, true],
-    ["Rasikh Dar Salman", 600], ["Suyash Sharma", 260], ["Vicky Ostwal", 30], ["Abhinandan Singh", 30],
-    ["Kanishk Chouhan", 30], ["Yash Dayal", 500], ["Arshin Kuralani", 30]
-  ],
-  DC: [
-    ["Axar Patel", 1650], ["Prithvi Shaw", 75], ["Devdutt Padikkal", 200], ["Jitesh Sharma", 800],
-    ["Will Jacks", 525, true], ["Tristan Stubbs", 1000, true], ["Abdul Samad", 210], ["Ashutosh Sharma", 380],
-    ["Auqib Nabi", 840], ["Mukesh Kumar", 800], ["Vipraj Nigam", 50], ["Tripurana Vijay", 30],
-    ["Zeeshan Ansari", 40], ["Akshit Raghuvanshi", 110], ["Lungi Ngidi", 200, true], ["Quinton de Kock", 100, true],
-    ["Jacob Duffy", 200, true]
-  ],
-  SRH: [
-    ["Heinrich Klassen", 2300, true], ["Ishan Kishan", 1400], ["Sunil Narine", 1200, true], ["Abhishek Sharma", 1400],
-    ["NKR", 600], ["Khaleel Ahmed", 480], ["Nathan Ellis", 200, true], ["Eshan Malinga", 120, true],
-    ["Salil Arora", 150], ["Raj Angad Bawa", 30], ["Harsh Dubey", 30], ["Praful Hinge", 30],
-    ["Sakib Hussain", 30], ["Shivang Kumar", 30], ["Krains Fuletra", 30], ["Rovman Powell", 75, true]
-  ],
-  MI: [
-    ["Rohit Sharma", 1630], ["Surya Kumar Yadav", 1635], ["Tilak Varma", 800], ["Ryan Rickleton", 100, true],
-    ["Naman dhir", 525], ["Sherfane Rutherford", 260, true], ["Mitchell Santner", 200, true], ["Corbin Bosch", 75, true],
-    ["Arshdeep Singh", 1800], ["Jasprit Bumrah", 1800], ["Raghu Sharma", 30], ["Sameer Rizvi", 100],
-    ["Smaran Ravichandran", 30], ["Akeal Hosein", 200, true]
-  ],
-  RR: [
-    ["Yashasvi Jaiswal", 1800], ["Riyan Parag", 1400], ["Dhruv Jurel", 1400], ["Ravindra Jadeja", 1400],
-    ["Jofra Archer", 1250, true], ["Mohammed Shami", 800], ["Ravi Bishnoi", 720], ["Sandeep Sharma", 400],
-    ["Nandre Burger", 350, true], ["Dasun Shanaka", 200, true], ["Vaibhav Sooryavanshi", 110], ["Donovan Ferreira", 100, true],
-    ["Sushant Mishra", 90], ["Shubham Dubey", 80], ["Manimaran Siddharth", 75], ["Aman Rao Perala", 30],
-    ["Brijesh Sharma", 30], ["Lhuan-dre Pretorius", 30, true], ["Yash Raj Punja", 30]
-  ],
-  PBKS: [
-    ["Shreyas Iyer", 2675], ["Hardik Pandya", 1800], ["Yuzvendra Chahal", 1800], ["Cameron Green", 1260, true],
-    ["Shashank Singh", 550], ["Prasidh Krishna", 500], ["Ben Dwarshuis", 440, true], ["Prabhsimran Singh", 400],
-    ["Priyansh Arya", 380], ["Cooper Connolly", 300, true], ["T. Natarajan", 250], ["Azmatullah Omarzai", 240, true],
-    ["Vyshak Vijaykumar", 180], ["Yash Thakur", 160], ["Harpreet Brar", 150], ["Vishnu Vinod", 95],
-    ["Xavier Bartlett", 80, true], ["Harnoor Pannu", 30], ["Musheer Khan", 30]
-  ],
-  KKR: [
-    ["Varun Chakravarthy", 1200], ["Angkrish Raghuvanshi", 300], ["Finn Allen", 200, true], ["Vaibhav Arora", 180],
-    ["Tim Seifert", 150, true], ["Manish Pandey", 75], ["Prashant Solanki", 30], ["Sarthak Ranjan", 30],
-    ["Saurabh Dubey", 30], ["Kartik Sharma", 720], ["Gurjapneet Singh", 110], ["Pat Cummins", 1500, true],
-    ["Aniket Verma", 30], ["David Miller", 200, true], ["Marcus Stoinis", 700, true], ["Sai Kishore", 200],
-    ["Ruturaj Gaikwad", 1200], ["Jack Edwards", 150, true], ["Brydon Carse", 75, true], ["Ashwani Kumar", 200]
-  ]
-};
-function getInitialTeamSquad(team) {
+const INITIAL_TEAM_SQUADS = {};function getInitialTeamSquad(team) {
   return (INITIAL_TEAM_SQUADS[team] || []).map(([playerName, valueLakh, overseas]) => ({
     playerName, valueLakh, country: overseas ? "Overseas" : "India", isAuctionBuy: false
   }));
@@ -537,7 +474,7 @@ function App() {
       return;
     }
     const finalList = Array.isArray(data) ? data : [];
-    if (!finalList.length && !window.confirm("No franchise selected any players. Start the unsold auction round with an empty player list?")) return;
+    
     setFinalUnsoldAuctionPlayers(finalList);
     setPlayerOrderIds(finalList.map((entry) => entry.playerId));
     setCurrentPlayerIndex(0);
@@ -930,7 +867,7 @@ function App() {
                   return <article className="teamCard seasonTeamCard" key={team}><div className="teamCardHead"><span className="teamBadge">{team}</span><h3>{team}</h3></div>{renderPhase("battingFirst","Batting First XI")}{renderPhase("bowlingFirst","Bowling First XI")}</article>;
                 })}
               </div>}
-              {profile?.role === "host" && seasonUnlocked && <button className="primary" onClick={async()=>{const payload={};for(const team of TEAMS){const purchasesForTeam=purchases.filter(p=>p.team===team).map(p=>({id:p.playerId,name:p.playerName,country:p.country,role:p.specialization,rating:p.rating}));payload[team]={squad:purchasesForTeam,lineup:seasonLineups[team]};}const validation=TEAMS.flatMap(team=>{const x=seasonLineups[team];if(!x)return [team+": submit both XIs"];return ["battingFirst","bowlingFirst"].flatMap(phase=>{const xi=x[phase]?.xi||[];const errs=[];if(xi.length!==11)errs.push(phase+" must have 11 players");if(xi.filter(p=>!String(p.country||"").toLowerCase().includes("india")).length>4)errs.push(phase+" has more than 4 overseas");return errs.map(e=>team+": "+e);});});if(validation.length){window.alert(validation.join("\n"));return;}const {simulateSeason}=await import("./seasonSimulator");const lineups=Object.fromEntries(TEAMS.map(t=>[t,{battingFirst:seasonLineups[t].battingFirst,bowlingFirst:seasonLineups[t].bowlingFirst}]));const squads=Object.fromEntries(TEAMS.map(t=>[t,payload[t].squad]));setSeasonResult(simulateSeason({squads,lineups,seed:Date.now(),season:"IPL Mega Auction Season"}));setActiveTab("results");}}>Lock All XIs & Simulate Season</button>}
+              {profile?.role === "host" && seasonUnlocked && <button className="primary" onClick={()=>{const payload={};for(const team of TEAMS){const purchasesForTeam=purchases.filter(p=>p.team===team).map(p=>({id:p.playerId,name:p.playerName,country:p.country,role:p.specialization,rating:p.rating}));payload[team]={squad:purchasesForTeam,lineup:seasonLineups[team]};}const validation=TEAMS.flatMap(team=>{const x=seasonLineups[team];if(!x)return [team+": submit both XIs"];return ["battingFirst","bowlingFirst"].flatMap(phase=>{const xi=x[phase]?.xi||[];const errs=[];if(xi.length!==11)errs.push(phase+" must have 11 players");if(xi.filter(p=>!String(p.country||"").toLowerCase().includes("india")).length>4)errs.push(phase+" has more than 4 overseas");return errs.map(e=>team+": "+e);});});if(validation.length){window.alert(validation.join("\n"));return;}const lineups=Object.fromEntries(TEAMS.map(t=>[t,{battingFirst:seasonLineups[t].battingFirst,bowlingFirst:seasonLineups[t].bowlingFirst}]));const squads=Object.fromEntries(TEAMS.map(t=>[t,payload[t].squad]));setSeasonResult(simulateSeason({squads,lineups,seed:Date.now(),season:"IPL Mega Auction Season"}));setActiveTab("results");}}>Lock All XIs & Simulate Season</button>}
             </section>
           </main>
         )}
