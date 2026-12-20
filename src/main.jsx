@@ -82,18 +82,10 @@ function getInitialTeamSquad(team) {
   }));
 }
 
-const INITIAL_TEAM_SETUP = {
-  CSK: { purse: "56.40", squadSlots: "5", osSlots: "3" },
-  MI: { purse: "38.15", squadSlots: "11", osSlots: "3" },
-  RCB: { purse: "20.25", squadSlots: "6", osSlots: "2" },
-  KKR: { purse: "57.60", squadSlots: "20", osSlots: "1" },
-  DC: { purse: "54.45", squadSlots: "8", osSlots: "3" },
-  SRH: { purse: "51.45", squadSlots: "9", osSlots: "3" },
-  RR: { purse: "27.05", squadSlots: "6", osSlots: "3" },
-  PBKS: { purse: "16.80", squadSlots: "6", osSlots: "3" },
-  GT: { purse: "19.40", squadSlots: "2", osSlots: "2" },
-  LSG: { purse: "47.50", squadSlots: "9", osSlots: "3" }
-};
+// Mega-auction defaults: ten empty franchises, each with a ₹130 crore purse.
+const INITIAL_TEAM_SETUP = Object.fromEntries(TEAMS.map((team) => [
+  team, { purse: "130.00", squadSlots: "25", osSlots: "8" }
+]));
 
 function App() {
   const [players, setPlayers] = useState([]);
@@ -939,7 +931,7 @@ function App() {
                         <div className="teamMetric"><span>OVERSEAS USED</span><strong>{overseasUsed}<small>/ 8</small></strong></div>
                       </div>
                       {(() => {
-                        const initialSquad = getInitialTeamSquad(team);
+                        const initialSquad = [];
                         const combinedSquad = [
                           ...initialSquad,
                           ...teamPurchases.map((purchase) => ({
