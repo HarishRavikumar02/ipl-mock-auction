@@ -88,6 +88,10 @@ const INITIAL_TEAM_SETUP = Object.fromEntries(TEAMS.map((team) => [
 ]));
 
 function App() {
+  const [seasonLineups, setSeasonLineups] = useState({});
+  const [seasonUnlocked, setSeasonUnlocked] = useState(false);
+  const [seasonResult, setSeasonResult] = useState(null);
+
   const [players, setPlayers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -837,6 +841,7 @@ function App() {
               <button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><span>02</span> Live Auction</button>
               <button className={activeTab === "teams" ? "active" : ""} onClick={() => setActiveTab("teams")}><span>03</span> Team Overview</button>
               <button className={activeTab === "unsold" ? "active" : ""} onClick={() => setActiveTab("unsold")}><span>04</span> Unsold Players</button>
+              {unsoldAuctionComplete && <button className={activeTab === "season" ? "active" : ""} onClick={() => setActiveTab("season")}><span>05</span> Season Simulator</button>}
             </>
           )}
         </nav>)}
@@ -908,6 +913,30 @@ function App() {
           </main>
         )}
 
+
+        {session && auctionStarted && activeTab === "season" && unsoldAuctionComplete && (
+          <main>
+            <section className="panel">
+              <div className="sectionHead"><div><p className="eyebrow">POST-AUCTION PHASE</p><h1>IPL Season Simulator</h1><p className="muted">Build two preferred playing XIs for every franchise. Each XI permits at most four overseas players and an Impact Player outside the starting XI.</p></div><div className="pill">10 FRANCHISES</div></div>
+              {!seasonUnlocked && profile?.role !== "host" && <p className="muted">The Host will open season setup after squads are confirmed.</p>}
+              {profile?.role === "host" && !seasonUnlocked && <button className="primary" onClick={() => setSeasonUnlocked(true)}>Open Playing XI Setup</button>}
+              {seasonUnlocked && <div className="seasonSetupGrid">
+                {TEAMS.map((team) => {
+                  const squad=[...purchases.filter((p)=>p.team===team).map((p)=>({id:p.playerId,name:p.playerName,country:p.country,role:p.specialization,rating:p.rating}))];
+                  const config=seasonLineups[team] || { battingFirst:{xi:[],impactPlayerId:""}, bowlingFirst:{xi:[],impactPlayerId:""} };
+                  const updateXI=(phase,ids)=>setSeasonLineups(prev=>({...prev,[team]:{...(prev[team]||config),[phase]:{...(prev[team]?.[phase]||config[phase]),xi:squad.filter(p=>ids.includes(String(p.id)))}}}));
+                  const updateImpact=(phase,id)=>setSeasonLineups(prev=>({...prev,[team]:{...(prev[team]||config),[phase]:{...(prev[team]?.[phase]||config[phase]),impactPlayerId:id}}}));
+                  const renderPhase=(phase,label)=> <div className="seasonPhase"><h3>{label}</h3><p className="muted">Choose 11 starters and one optional Impact Player.</p><div className="seasonPlayerChoices">{squad.map(p=><label key={p.id}><input type="checkbox" checked={(config[phase].xi||[]).some(x=>String(x.id)===String(p.id))} onChange={e=>{const ids=(config[phase].xi||[]).map(x=>String(x.id));updateXI(phase,e.target.checked?[...ids,String(p.id)]:ids.filter(id=>id!==String(p.id)));}}/><span>{p.name} · {p.country||"Country unavailable"}</span></label>)}</div><select value={config[phase].impactPlayerId||""} onChange={e=>updateImpact(phase,e.target.value)}><option value="">No Impact Player selected</option>{squad.filter(p=>!(config[phase].xi||[]).some(x=>String(x.id)===String(p.id))).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><small>{(config[phase].xi||[]).length}/11 selected · {(config[phase].xi||[]).filter(p=>!String(p.country||"").toLowerCase().includes("india")).length}/4 overseas</small></div>;
+                  return <article className="teamCard seasonTeamCard" key={team}><div className="teamCardHead"><span className="teamBadge">{team}</span><h3>{team}</h3></div>{renderPhase("battingFirst","Batting First XI")}{renderPhase("bowlingFirst","Bowling First XI")}</article>;
+                })}
+              </div>}
+              {profile?.role === "host" && seasonUnlocked && <button className="primary" onClick={async()=>{const payload={};for(const team of TEAMS){const purchasesForTeam=purchases.filter(p=>p.team===team).map(p=>({id:p.playerId,name:p.playerName,country:p.country,role:p.specialization,rating:p.rating}));payload[team]={squad:purchasesForTeam,lineup:seasonLineups[team]};}const validation=TEAMS.flatMap(team=>{const x=seasonLineups[team];if(!x)return [team+": submit both XIs"];return ["battingFirst","bowlingFirst"].flatMap(phase=>{const xi=x[phase]?.xi||[];const errs=[];if(xi.length!==11)errs.push(phase+" must have 11 players");if(xi.filter(p=>!String(p.country||"").toLowerCase().includes("india")).length>4)errs.push(phase+" has more than 4 overseas");return errs.map(e=>team+": "+e);});});if(validation.length){window.alert(validation.join("\n"));return;}const {simulateSeason}=await import("./seasonSimulator");const lineups=Object.fromEntries(TEAMS.map(t=>[t,{battingFirst:seasonLineups[t].battingFirst,bowlingFirst:seasonLineups[t].bowlingFirst}]));const squads=Object.fromEntries(TEAMS.map(t=>[t,payload[t].squad]));setSeasonResult(simulateSeason({squads,lineups,seed:Date.now(),season:"IPL Mega Auction Season"}));setActiveTab("results");}}>Lock All XIs & Simulate Season</button>}
+            </section>
+          </main>
+        )}
+        {session && auctionStarted && activeTab === "results" && seasonResult && (
+          <main><section className="panel"><p className="eyebrow">SEASON COMPLETE</p><h1>{seasonResult.champion} are Champions!</h1><p className="muted">Seed {seasonResult.seed} · {seasonResult.matches.length} league matches simulated.</p><h2>Points Table</h2><div className="teamGrid">{seasonResult.table.map((team,i)=><article className="teamCard" key={team.id}><h3>{i+1}. {team.id}</h3><div className="teamMetrics"><div className="teamMetric"><span>POINTS</span><strong>{team.points}</strong></div><div className="teamMetric"><span>WON</span><strong>{team.won}</strong></div><div className="teamMetric"><span>NRR</span><strong>{team.nrr.toFixed(3)}</strong></div></div></article>)}</div><h2>Playoffs</h2><p>Qualifier 1: {seasonResult.playoffs.q1.teams.join(" vs ")} · Winner {seasonResult.playoffs.q1.winner}</p><p>Eliminator: {seasonResult.playoffs.eliminator.teams.join(" vs ")} · Winner {seasonResult.playoffs.eliminator.winner}</p><p>Qualifier 2: {seasonResult.playoffs.qualifier2.teams.join(" vs ")} · Winner {seasonResult.playoffs.qualifier2.winner}</p><p>Final: {seasonResult.playoffs.final.teams.join(" vs ")} · Champion {seasonResult.champion}</p></section></main>
+        )}
         {session && auctionStarted && activeTab === "teams" && (
           <main>
             <section className="panel">
