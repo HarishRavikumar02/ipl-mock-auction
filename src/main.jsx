@@ -246,6 +246,9 @@ function App() {
       if (Array.isArray(state.unsoldPlayers)) setUnsoldPlayers(state.unsoldPlayers);
       if (typeof state.unsoldAuctionStarted === "boolean") setUnsoldAuctionStarted(state.unsoldAuctionStarted);
       if (Array.isArray(state.finalUnsoldAuctionPlayers)) setFinalUnsoldAuctionPlayers(state.finalUnsoldAuctionPlayers);
+      if (state.seasonLineups) setSeasonLineups(state.seasonLineups);
+      if (typeof state.seasonUnlocked === "boolean") setSeasonUnlocked(state.seasonUnlocked);
+      if (state.seasonResult) setSeasonResult(state.seasonResult);
 
       if (state.bidTimer) setBidTimer(state.bidTimer);
       if (state.lotResult !== undefined) setLotResult(state.lotResult);
@@ -290,7 +293,7 @@ function App() {
       if (ownerBidRequestHandled.current >= ownerBidRequestCount.current) return;
       ownerBidRequestHandled.current = ownerBidRequestCount.current;
     }
-    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds, lotResult, unsoldAuctionStarted, finalUnsoldAuctionPlayers };
+    const state = { teamSetup, currentPlayerIndex, currentBid, bidTeam, purchases, unsoldPlayers, bidTimer, auctionStarted, playerOrderIds, lotResult, unsoldAuctionStarted, finalUnsoldAuctionPlayers, seasonLineups, seasonUnlocked, seasonResult };
     const stateJson = JSON.stringify(state);
     if (profile.role === "host" && stateJson === lastSyncedJson.current) return;
     lastSyncedJson.current = stateJson;
