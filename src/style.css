@@ -273,3 +273,19 @@ footer b{color:#f5c400;margin:0 5px}
 .unsoldSelectRow input[type="checkbox"]{width:19px;height:19px;flex:0 0 auto;accent-color:#f5c400;cursor:pointer}
 .unsoldSelectRow input[type="checkbox"]:disabled{cursor:not-allowed;opacity:.45}
 .unsoldOwnerSelection>button,.unsoldHostSelection>button{margin-top:14px}
+
+/* Mega-auction season setup */
+.seasonSetupGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:22px 0}
+.seasonTeamCard{min-width:0}
+.seasonPhase{border-top:1px solid var(--line,#2b3342);padding-top:14px;margin-top:14px}
+.seasonPhase h3{margin:0 0 6px}
+.seasonPlayerChoices{display:grid;grid-template-columns:1fr;gap:6px;max-height:250px;overflow:auto;padding:8px;border:1px solid var(--line,#2b3342);border-radius:10px;margin:10px 0}
+.seasonPlayerChoices label{display:flex;align-items:center;gap:8px;font-size:13px;padding:5px}
+.seasonPhase select{width:100%;margin:8px 0;padding:10px;border-radius:8px}
+.seasonPhase small{display:block;color:var(--muted,#9aa4b2)}
+.seasonPlayoffGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.seasonMatchDetails{margin-top:20px}
+.seasonMatchDetails summary{cursor:pointer;font-weight:700;padding:12px 0}
+.seasonMatchList{display:grid;gap:8px}
+.seasonMatchList .unsoldPlayerRow{display:grid;grid-template-columns:1fr auto;gap:4px 14px}
+.seasonMatchList small{grid-column:1/-1;color:var(--muted,#9aa4b2)}
