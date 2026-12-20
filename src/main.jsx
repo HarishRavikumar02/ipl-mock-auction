@@ -493,7 +493,7 @@ function App() {
     return () => window.clearInterval(interval);
   }, [profile?.role, auctionComplete, activeTab, unsoldAuctionStarted]);
 
-  async async function startUnsoldAuctionRound() {
+  async function startUnsoldAuctionRound() {
     if (profile?.role !== "host" || unsoldAuctionStarted || unsoldSelectionBusy) return;
     setUnsoldSelectionBusy(true);
     setUnsoldSelectionMessage("");
